@@ -4,3 +4,4 @@ data/
 .DS_Store
 *.egg-info/
 .playwright-cli/
+.playwright-cli/\nlog.yaml
