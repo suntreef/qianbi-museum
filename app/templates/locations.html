@@ -10,7 +10,9 @@
 <div class="card">
   <div class="card-head"><span>🏛️ 场馆平面格式图</span>
     <span class="hint" id="mapHint"></span></div>
-  <div id="mapGrid" class="map-grid edit" style="grid-template-columns:repeat(8,1fr)"></div>
+  <div class="map-scroll">
+    <div id="mapGrid" class="map-grid edit" style="grid-template-columns:repeat(8,1fr);min-width:640px"></div>
+  </div>
   <div class="filters" style="margin-top:10px">
     <button class="btn sm" id="layoutBtn">🔒 调整位置</button>
     <span class="hint" id="editHint">点击柜子下钻；点「调整位置」可自由摆放柜子（横柜/竖柜/回字形拼摆）</span>

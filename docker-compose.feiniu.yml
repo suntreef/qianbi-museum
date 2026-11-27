@@ -1,0 +1,35 @@
+# 飞牛 fnOS 部署用 · 钱币博物馆藏品入库系统
+# 在飞牛 Docker → Compose → 新建项目，粘贴本文件内容即可
+# 注意：私有镜像需先在 SSH 中登录一次（见下方步骤 1）
+services:
+  qianbi:
+    image: ghcr.io/suntreef/qianbi-museum:latest
+    container_name: qianbi-museum
+    restart: unless-stopped
+    ports:
+      # 冒号前是飞牛访问端口，冲突时改左边（如 8301:8000）
+      - "8300:8000"
+    volumes:
+      # 数据库 + 全部照片 + 备份都在此目录，务必纳入 NAS 备份计划
+      # 相对路径基于本 compose 文件所在项目目录
+      - ./data:/app/data
+    environment:
+      # ============ 务必修改 ============
+      APP_PASSWORD: "changeme"
+      # =================================
+
+      # 大模型增强（可选）：留空 = 纯本地免费路径，0 元跑通主流程
+      # 可填智谱免费档 Key（glm-4v-flash），0 元启用增强
+      LLM_API_KEY: ""
+      LLM_BASE_URL: "https://open.bigmodel.cn/api/paas/v4"
+      LLM_MODEL: "glm-4v-flash"
+
+      # 证书页抓取限频（秒/次），礼貌爬取
+      FETCH_INTERVAL_SECONDS: "4"
+
+      # 游客导览页口令：留空 = 扫码直接可看；设值后二维码需带 ?t=口令
+      PUB_TOKEN: ""
+
+      # 配好 HTTPS 反向代理后改为 1，Cookie 加 Secure
+      COOKIE_SECURE: ""
+      TZ: "Asia/Shanghai"

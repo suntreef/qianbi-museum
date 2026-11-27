@@ -2,71 +2,75 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>藏品导览</title>
 <style>
-  /* 数字展厅模式：曜石黑 + 暗金（公开页专属视觉） */
-  * { box-sizing: border-box; }
-  body { margin: 0; background: radial-gradient(ellipse at 50% -10%,
-         #1e2024 0%, #121316 55%, #0d0e10 100%); color: #eceae4;
-         font-family: -apple-system, "PingFang SC", "Microsoft YaHei",
-         "Noto Sans SC", sans-serif; font-size: 15px; line-height: 1.6; }
-  header { background: rgba(18, 19, 22, .82);
-           -webkit-backdrop-filter: saturate(180%) blur(20px);
-           backdrop-filter: saturate(180%) blur(20px);
-           padding: 14px 18px; display: flex; align-items: center; gap: 11px;
-           border-bottom: 1px solid rgba(200,165,98,.28);
-           position: sticky; top: 0; z-index: 10; }
-  .seal { width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
-          background: linear-gradient(135deg, #a8443a, #8d3a31);
-          border: 1px solid rgba(200,165,98,.55);
-          color: #f6ecd9; display: flex; align-items: center; justify-content: center;
-          font-family: "Noto Serif SC","SimSun",serif; font-weight: 700; }
-  header .t { font-family: "Noto Serif SC","SimSun",serif; font-weight: 700;
-              font-size: 16px; letter-spacing: 2px; color: #eceae4; }
-  header .t small { display: block; font-size: 11px; color: #8f8d85;
-                    letter-spacing: 3px; font-weight: 400; margin-top: 1px; }
-  main { max-width: 640px; margin: 0 auto; padding: 22px 16px 44px; }
-  h1 { font-family: "Noto Serif SC","Source Han Serif SC","SimSun",serif;
-       font-size: 24px; margin: 10px 0 2px; letter-spacing: .5px; color: #f4f1e6;
-       line-height: 1.25; }
-  h1::after { content: ""; display: block; width: 44px; height: 3px;
-    background: linear-gradient(90deg, #c8a562, rgba(200,165,98,.25));
-    border-radius: 2px; margin-top: 9px; }
-  .views { color: #8f8d85; font-size: 12.5px; margin: 10px 0 16px; }
-  .mono { font-family: "Roboto Mono", Consolas, monospace; }
-  .chip { display: inline-block; padding: 4px 14px; border-radius: 999px;
-    border: 1px solid #c8a562; color: #c8a562; font-size: 12.5px;
-    font-weight: 600; margin: 0 8px 10px 0; background: rgba(200,165,98,.08); }
-  .audio-card { background: #1a1b1f; border: 1px solid rgba(200,165,98,.30);
-    border-radius: 16px; padding: 16px; margin-bottom: 16px;
-    box-shadow: 0 8px 24px rgba(0,0,0,.4); }
-  .audio-card .cap { font-size: 12.5px; color: #c8a562; margin-bottom: 8px;
-    letter-spacing: 1px; }
-  .audio-card audio { width: 100%; }
-  .gallery { display: flex; flex-direction: column; gap: 14px; margin: 16px 0; }
-  .gallery img { width: 100%; border-radius: 16px; cursor: zoom-in;
-    border: 1px solid rgba(200,165,98,.30);
-    box-shadow: 0 10px 30px rgba(0,0,0,.55); display: block; }
-  table { width: 100%; border-collapse: separate; border-spacing: 0;
-    background: #1a1b1f; border-radius: 16px; overflow: hidden;
-    border: 1px solid rgba(200,165,98,.30); margin-top: 18px;
-    box-shadow: 0 8px 24px rgba(0,0,0,.4); }
-  td { padding: 11px 14px; border-bottom: 1px solid rgba(200,165,98,.14);
-    font-size: 14px; }
-  tr:last-child td { border-bottom: none; }
-  td:first-child { color: #8f8d85; width: 96px; font-size: 12.5px;
-    letter-spacing: 1px; }
-  td:last-child { color: #eceae4; }
-  footer { text-align: center; color: #6f6d63; font-size: 12px; padding: 26px;
-    letter-spacing: 1px; }
-  #lightbox { position: fixed; inset: 0; background: rgba(8, 9, 10, .95);
-    display: flex; align-items: center; justify-content: center;
-    cursor: zoom-out; z-index: 99; }
-  #lightbox[hidden] { display: none; }
-  #lightbox img { max-width: 96vw; max-height: 96vh; border-radius: 14px;
-    transition: transform 120ms ease-out; }
-  .empty { text-align: center; color: #8f8d85; padding: 60px 0; }
+  :root{
+    --gold:#c8a562; --gold-soft:rgba(200,165,98,.12); --gold-line:rgba(200,165,98,.28);
+    --ink:#f0eee6; --muted:#9b988d; --panel:#1a1e1c; --line:rgba(200,165,98,.16);
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;min-height:100vh;color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:15px;line-height:1.65;
+    background:radial-gradient(ellipse 90% 45% at 50% 0%,#24282c 0%,#141618 55%,#0e0f11 100%);
+    -webkit-font-smoothing:antialiased;padding-bottom:env(safe-area-inset-bottom)}
+
+  header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:12px;
+    padding:12px 18px;background:rgba(17,19,21,.88);
+    -webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);
+    border-bottom:1px solid var(--gold-line)}
+  .seal{width:38px;height:38px;border-radius:10px;flex-shrink:0;
+    background:linear-gradient(135deg,#a8443a,#8d3a31);border:1px solid var(--gold-line);
+    color:#f6ecd9;display:flex;align-items:center;justify-content:center;
+    font-family:"Noto Serif SC","SimSun",serif;font-weight:700;font-size:19px}
+  header .t{font-family:"Noto Serif SC","SimSun",serif;font-weight:700;font-size:17px;letter-spacing:2px;line-height:1.2}
+  header .t small{display:block;font-size:10px;color:var(--muted);letter-spacing:2.5px;font-weight:400;margin-top:2px}
+
+  main{max-width:680px;margin:0 auto;padding:24px 18px 56px}
+  h1{font-family:"Noto Serif SC","Source Han Serif SC","SimSun",serif;
+    font-size:26px;margin:0 0 4px;letter-spacing:.5px;color:#f6f3e8;line-height:1.3}
+  h1::after{content:"";display:block;width:46px;height:3px;
+    background:linear-gradient(90deg,var(--gold),transparent);border-radius:2px;margin-top:12px}
+  .views{color:var(--muted);font-size:12.5px;margin:12px 0 16px}
+  .mono{font-family:"SF Mono",Consolas,monospace;font-variant-numeric:tabular-nums}
+  .chip{display:inline-block;padding:5px 15px;border-radius:999px;
+    border:1px solid var(--gold);color:var(--gold);font-size:12.5px;
+    font-weight:600;margin:0 8px 10px 0;background:var(--gold-soft)}
+
+  .audio-card{background:var(--panel);border:1px solid var(--gold-line);
+    border-radius:16px;padding:16px;margin:18px 0;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  .audio-card .cap{font-size:12.5px;color:var(--gold);margin-bottom:10px;letter-spacing:1px}
+  .audio-card audio{width:100%;height:40px}
+
+  .gallery{display:flex;flex-direction:column;gap:14px;margin:18px 0}
+  .gallery img{width:100%;border-radius:16px;cursor:zoom-in;display:block;
+    border:1px solid var(--gold-line);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+
+  .info-card{background:var(--panel);border:1px solid var(--gold-line);
+    border-radius:16px;overflow:hidden;margin-top:18px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  .info-card .card-cap{font-family:"Noto Serif SC","SimSun",serif;font-size:15px;
+    font-weight:700;padding:14px 18px;border-bottom:1px solid var(--line);color:var(--gold)}
+  table{width:100%;border-collapse:collapse}
+  td{padding:12px 18px;border-bottom:1px solid var(--line);font-size:14px;vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  td:first-child{color:var(--muted);width:92px;font-size:12.5px;letter-spacing:.5px;white-space:nowrap}
+  td:last-child{color:var(--ink);word-break:break-word}
+
+  footer{text-align:center;color:#6f6d63;font-size:12px;padding:20px;letter-spacing:.5px;line-height:1.7}
+  #lightbox{position:fixed;inset:0;background:rgba(8,9,10,.96);display:flex;
+    align-items:center;justify-content:center;cursor:zoom-out;z-index:99;
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+  #lightbox img{max-width:96vw;max-height:94vh;border-radius:12px;transition:transform 120ms ease-out}
+  .empty{text-align:center;color:var(--muted);padding:64px 0}
+
+  @media(max-width:400px){
+    h1{font-size:23px}
+    main{padding:20px 14px 48px}
+    td{padding:11px 14px}
+    td:first-child{width:80px}
+  }
 </style>
 </head>
 <body>
@@ -94,14 +98,10 @@ fetch('/api/pub/item/' + encodeURIComponent('{{ code }}')).then(r => {
   if(d.intro_audio) html += `<div class="audio-card">
     <div class="cap">🎧 语音讲解 · 约 30 秒</div>
     <audio controls src="${esc(d.intro_audio)}"></audio></div>`;
-  html += `<div class="gallery">${(d.photos||[]).map(u => `<img src="${u}" loading="lazy">`).join('')}</div>
-    <table>`;
-  for(const [f, label] of FIELDS){
-    if(!d[f]) continue;
-    const v = f === 'item_code' ? `<span class="mono">${esc(d[f])}</span>` : esc(d[f]);
-    html += `<tr><td>${label}</td><td>${v}</td></tr>`;
-  }
-  html += '</table>';
+  html += `<div class="gallery">${(d.photos||[]).map(u => `<img src="${u}" loading="lazy">`).join('')}</div>`;
+  const rows = FIELDS.filter(([f]) => d[f]).map(([f, label]) =>
+    `<tr><td>${label}</td><td>${f === 'item_code' ? `<span class="mono">${esc(d[f])}</span>` : esc(d[f])}</td></tr>`).join('');
+  if(rows) html += `<div class="info-card"><div class="card-cap">藏品档案</div><table>${rows}</table></div>`;
   document.getElementById('main').innerHTML = html;
   document.title = (d.name || '藏品导览') + ' · {{ site.name }}';
   document.querySelectorAll('.gallery img').forEach(im => {
