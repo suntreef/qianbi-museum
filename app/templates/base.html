@@ -4,8 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{{ site.name or '钱币博物馆' }} · 典藏数字化管理</title>
-<link rel="stylesheet" href="/static/app.css?v=20261128a">
+<link rel="stylesheet" href="/static/app.css?v=0.10.0">
 <meta name="theme-color" content="#1a2422">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="典藏管理">
+<meta name="mobile-web-app-capable" content="yes">
 </head>
 <body>
 <header class="topbar">
@@ -21,6 +28,7 @@
     <span class="ver-badge" title="当前系统版本">v{{ version }}</span>
     <nav id="topNav" class="desk-nav">
       {% if user %}
+      <a href="/dashboard" data-nav="/dashboard">🏠 工作台</a>
       <a href="/capture" data-nav="/capture">📷 采集</a>
       <a href="/batch" data-nav="/batch">⚡ 批量</a>
       <a href="/items" data-nav="/items">🏛 藏品</a>
@@ -45,12 +53,10 @@
 
 {% if user %}
 <nav class="mobile-dock" id="mobileDock" aria-label="主导航">
+  <a href="/dashboard" data-nav="/dashboard"><span class="ico">🏠</span><span>工作台</span></a>
   <a href="/capture" data-nav="/capture"><span class="ico">📷</span><span>采集</span></a>
   <a href="/items" data-nav="/items"><span class="ico">🏛</span><span>藏品</span></a>
   <a href="/batch" data-nav="/batch"><span class="ico">⚡</span><span>批量</span></a>
-  {% if user.role in ('admin', 'staff') %}
-  <a href="/inventory" data-nav="/inventory"><span class="ico">📋</span><span>盘点</span></a>
-  {% endif %}
   <button type="button" id="dockMore" aria-label="更多功能"><span class="ico">⋯</span><span>更多</span></button>
 </nav>
 
@@ -62,6 +68,7 @@
       <span class="who">{{ {'admin':'管理员','staff':'录入员','viewer':'访客'}[user.role] }} · {{ user.username }}</span>
     </div>
     <div class="sheet-grid">
+      <a href="/dashboard" data-nav="/dashboard"><span class="ico">🏠</span>工作台</a>
       <a href="/capture" data-nav="/capture"><span class="ico">📷</span>采集</a>
       <a href="/items" data-nav="/items"><span class="ico">🏛</span>藏品</a>
       <a href="/batch" data-nav="/batch"><span class="ico">⚡</span>批量</a>
@@ -80,6 +87,12 @@
     <button class="sheet-logout" type="button" id="sheetLogout">退出登录</button>
     <div class="sheet-ver">系统版本 v{{ version }}</div>
   </div>
+</div>
+
+<div class="pwa-bar" id="pwaBar" role="dialog" aria-label="安装应用">
+  <div class="t"><b>安装到手机 / 桌面</b><small>离线也能看档案，数据仍留在自己的 NAS</small></div>
+  <button type="button" id="pwaInstall">安装</button>
+  <button type="button" class="x" id="pwaClose" aria-label="关闭">×</button>
 </div>
 {% endif %}
 
@@ -106,6 +119,80 @@
   const logout = document.getElementById('sheetLogout');
   if (logout) logout.onclick = () =>
     fetch('/api/logout', {method:'POST'}).finally(() => location = '/login');
+
+  // 站内通知：批量任务完成 / 备份失败，登录后每 30 秒轮询一次，只提示新事件
+  {% if user %}
+  const seenKey = 'qm_seen_job';
+  const alertedBk = 'qm_bk_alerted';
+  function toastMsg(msg, bad){
+    const d = document.createElement('div');
+    d.className = 'toast' + (bad ? ' bad' : '');
+    d.textContent = msg;
+    document.body.appendChild(d);
+    setTimeout(() => d.remove(), 6500);
+  }
+  async function pollNotices(){
+    try {
+      const r = await fetch('/api/notices', {cache:'no-store'});
+      if(!r.ok) return;
+      const n = await r.json();
+      const j = n.last_done_job;
+      if(j){
+        const seen = parseInt(localStorage.getItem(seenKey) || '0', 10);
+        if(j.id > seen){
+          localStorage.setItem(seenKey, String(j.id));
+          if(seen > 0)   // 首次访问只记录，不打扰
+            toastMsg(`⚡ 批量任务 #${j.id} 已完成：识别 ${j.ok} 件、重复 ${j.dup}、失败 ${j.fail}，去确认草稿`);
+        }
+      }
+      if(n.backup_failed && !sessionStorage.getItem(alertedBk)){
+        sessionStorage.setItem(alertedBk, '1');
+        toastMsg('🛡 最近一次自动备份失败，请检查 data/backups/ 目录', true);
+      }
+    } catch(e){ /* 网络波动静默，下次再试 */ }
+  }
+  pollNotices();
+  setInterval(pollNotices, 30000);
+  {% endif %}
+
+  // PWA：注册 Service Worker（仅 HTTPS / localhost 生效，失败静默不影响站点）
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+  }
+  const pwaBar = document.getElementById('pwaBar');
+  const pwaDismissKey = 'qm_pwa_dismissed';
+  let pwaDismissed = false, pwaPrompt = null;
+  try {
+    pwaDismissed = parseInt(localStorage.getItem(pwaDismissKey) || '0', 10) > Date.now();
+  } catch (e) {}
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    pwaPrompt = e;
+    if (pwaBar && !pwaDismissed) pwaBar.classList.add('show');
+  });
+  // iOS Safari 不派发 beforeinstallprompt，改为手动引导「添加到主屏幕」
+  const pwaIOS = /iphone|ipad|ipod/i.test(navigator.userAgent)
+    && !/crios|fxios|edgios|chrome|android/i.test(navigator.userAgent)
+    && window.navigator.standalone !== true;
+  if (pwaBar && pwaIOS && !pwaDismissed) pwaBar.classList.add('show');
+  const pwaInstall = document.getElementById('pwaInstall');
+  if (pwaInstall) pwaInstall.onclick = async () => {
+    if (pwaBar) pwaBar.classList.remove('show');
+    if (pwaPrompt) {
+      pwaPrompt.prompt();
+      await pwaPrompt.userChoice;
+      pwaPrompt = null;
+    } else {
+      alert('iPhone / iPad：点底部「分享」→ 选「添加到主屏幕」即可安装');
+    }
+  };
+  const pwaClose = document.getElementById('pwaClose');
+  if (pwaClose) pwaClose.onclick = () => {
+    if (pwaBar) pwaBar.classList.remove('show');
+    try { localStorage.setItem(pwaDismissKey, String(Date.now() + 7 * 86400000)); } catch (e) {}
+  };
 })();
 </script>
 </body>

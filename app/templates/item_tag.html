@@ -2,47 +2,94 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>藏品展签</title>
 <style>
-  body { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; margin: 24px; color: #222; }
-  .tag { border: 2px solid #333; border-radius: 12px; padding: 16px;
-         display: flex; gap: 16px; max-width: 620px; align-items: center; }
-  .tag img { width: 120px; height: 120px; object-fit: contain; }
-  .tag .photo { width: 120px; height: 120px; object-fit: cover; border: 1px solid #ccc; }
-  .info { flex: 1; }
-  .info h2 { margin: 0 0 6px; font-size: 20px; }
-  .info .code { color: #666; font-size: 13px; margin-bottom: 8px; }
-  .info .meta { font-size: 14px; line-height: 1.6; color: #444; }
-  .hint { color: #888; font-size: 12px; margin-top: 8px; }
-  .noprint { margin-bottom: 14px; }
-  @media print { .noprint { display: none; } body { margin: 8mm; } }
+  :root{ --gold:#b89155; --ink:#1c211e; --muted:#6d736c; --line:rgba(28,33,30,.14); }
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;
+       background:#f4f2ec;color:var(--ink);padding:24px 16px}
+  .wrap{max-width:720px;margin:0 auto}
+  .noprint{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+  .noprint button{min-height:40px;padding:0 18px;border:0;border-radius:10px;
+    background:#2c5f52;color:#fff;font-size:14px;font-weight:600;cursor:pointer}
+  .noprint a{color:#2c5f52;font-size:14px;font-weight:600}
+
+  .tag{position:relative;display:grid;grid-template-columns:128px 1fr 116px;gap:20px;
+    align-items:center;background:#fff;border:1px solid var(--line);border-radius:18px;
+    padding:22px 24px;box-shadow:0 8px 28px rgba(20,26,22,.08);overflow:hidden}
+  .tag::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;
+    background:linear-gradient(90deg,#2c5f52,#b89155)}
+  .qr-box{text-align:center}
+  .qr-box img{width:120px;height:120px;object-fit:contain;display:block;margin:0 auto;
+    border:1px solid var(--line);border-radius:10px;padding:5px;background:#fff}
+  .qr-box small{display:block;margin-top:7px;font-size:11px;color:var(--muted);letter-spacing:.5px}
+  .info h2{font-family:"Noto Serif SC","Songti SC",serif;font-size:21px;line-height:1.35;
+    margin:0 0 6px;color:var(--ink)}
+  .info .code{font-family:"SF Mono",Consolas,monospace;font-size:12.5px;
+    color:var(--gold);letter-spacing:.5px;margin-bottom:10px}
+  .info .rule{width:38px;height:2px;background:var(--gold);border-radius:2px;margin-bottom:10px}
+  .info .meta{font-size:13px;line-height:1.75;color:#4a514b}
+  .info .level{display:inline-block;margin-top:10px;padding:3px 11px;border-radius:999px;
+    font-size:11.5px;font-weight:700;color:#7a5a20;background:#faf0d7;border:1px solid #e6d2a2}
+  .photo-box img{width:112px;height:112px;object-fit:contain;border-radius:10px;
+    border:1px solid var(--line);background:#141817;display:block}
+  .tag-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;
+    margin-top:16px;padding-top:12px;border-top:1px dashed var(--line);
+    font-size:11px;color:var(--muted);letter-spacing:.5px}
+  .hint{font-size:12px;color:var(--muted);margin-top:14px;line-height:1.7}
+  @media(max-width:520px){
+    .tag{grid-template-columns:96px 1fr;gap:14px;padding:18px 16px}
+    .qr-box img{width:88px;height:88px}
+    .photo-box{display:none}
+    .info h2{font-size:18px}
+  }
+  @media print{
+    .noprint,.hint{display:none}
+    body{background:#fff;padding:0}
+    .tag{box-shadow:none;border:2px solid #2c5f52;border-radius:12px;break-inside:avoid}
+    @page{size:A6 landscape;margin:8mm}
+  }
 </style>
 </head>
 <body>
+<div class="wrap">
 <div class="noprint">
   <button onclick="window.print()">🖨 打印展签（扫码即看导览页）</button>
   <a href="/items/{{ item_id }}">← 返回档案</a>
 </div>
 <div class="tag" id="tag"></div>
 <p class="hint">提示：二维码指向馆内导览页，观众手机需与 NAS 在同一网络（或经组网工具）才能打开。</p>
+</div>
 
 <script>
 const ID = {{ item_id }};
+const SITE = {{ site.name | tojson }};
 fetch('/api/items/' + ID).then(r => r.json()).then(d => {
+  const esc = s => String(s ?? '').replace(/[&<>"']/g,
+    c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const qrUrl = location.origin + '/pub/item/' + encodeURIComponent(d.item_code);
-  const photo = (d.photos || []).find(p => p.origin === 'archive') || (d.photos || [])[0];
+  const photo = (d.photos || []).find(p => p.origin === 'archive' && p.shot_type === 'front')
+             || (d.photos || []).find(p => p.origin === 'archive') || (d.photos || [])[0];
+  const meta = [d.dynasty, d.bank, d.note_type, d.era, d.denomination,
+                d.year_text, d.grade_co && (d.grade_co + ' ' + (d.grade_raw||''))]
+    .filter(Boolean).map(s => esc(String(s))).join(' · ');
   document.getElementById('tag').innerHTML = `
-    <img src="/api/qr?text=${encodeURIComponent(qrUrl)}" alt="二维码">
-    <div class="info">
-      <h2>${(d.name || '未命名').replace(/</g, '&lt;')}</h2>
-      <div class="code">${d.item_code || ''}</div>
-      <div class="meta">
-        ${[d.dynasty, d.bank, d.note_type, d.era, d.denomination,
-           d.year_text, d.grade_co && (d.grade_co + ' ' + (d.grade_raw||''))]
-          .filter(Boolean).map(s => String(s).replace(/</g, '&lt;')).join(' · ') || ''}
-      </div>
+    <div class="qr-box">
+      <img src="/api/qr?text=${encodeURIComponent(qrUrl)}" alt="导览二维码">
+      <small>扫码看高清影像<br>与语音讲解</small>
     </div>
-    ${photo ? `<img class="photo" src="${photo.url}">` : ''}`;
+    <div class="info">
+      <h2>${esc(d.name || '未命名藏品')}</h2>
+      <div class="code">${esc(d.item_code || '')}</div>
+      <div class="rule"></div>
+      <div class="meta">${meta || '—'}</div>
+      ${d.level ? `<span class="level">${esc(d.level)}</span>` : ''}
+    </div>
+    <div class="photo-box">${photo ? `<img src="${photo.url}" alt="藏品影像">` : ''}</div>
+    <div class="tag-foot" style="grid-column:1/-1">
+      <span>${esc(SITE)} · 数字典藏</span><span>馆内编号 ${esc(d.item_code || '')}</span>
+    </div>`;
   document.title = '展签 ' + (d.item_code || '');
 });
 </script>

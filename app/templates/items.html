@@ -20,9 +20,12 @@
 
 <section class="filter-panel" id="filterPanel">
   <div class="filters">
-    <input class="input grow" id="q" placeholder="🔍 搜索名称 / 发行机构 / 馆内编号 / 冠字号 / 备注…">
+    <input class="input grow" id="q" list="searchHistory" autocomplete="off"
+           placeholder="🔍 搜索名称 / 发行机构 / 馆内编号 / 冠字号 / 备注…">
+    <datalist id="searchHistory"></datalist>
     <button class="btn primary" id="go">查询</button>
     <button class="btn sm" id="dimsToggle" style="display:none">筛选 ▾</button>
+    <button class="btn sm" id="resetFilter" title="清空全部筛选条件">↺ 重置</button>
   </div>
   <div class="filters dims" id="dims">
     <select class="input" id="fCategory"><option value="">全部品类</option></select>
@@ -92,6 +95,47 @@ const ADMIN = {{ 'true' if user and user.role == 'admin' else 'false' }};
 const esc = s => String(s ?? '').replace(/[&<>"']/g,
   c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const chipHTML = s => `<span class="chip c-${esc(s)}">${STATUS[s]||esc(s)}</span>`;
+
+// —— 检索记忆：搜索历史（最近 8 条）+ 常用筛选条件（localStorage） ——
+const HIST_KEY = 'qm_search_history', FILTER_KEY = 'qm_last_filters';
+const FILTER_IDS = ['q','fCategory','fSeries','fStatus','fLevel','fLocation','yFrom','yTo','fsort'];
+function readJSON(k, fallback){ try { return JSON.parse(localStorage.getItem(k)) || fallback; } catch(e){ return fallback; } }
+function renderHistory(){
+  const hist = readJSON(HIST_KEY, []);
+  $('#searchHistory').innerHTML = hist.map(h => `<option value="${esc(h)}"></option>`).join('');
+}
+function rememberQuery(q){
+  q = (q || '').trim();
+  if(!q) return;
+  let hist = readJSON(HIST_KEY, []).filter(h => h !== q);
+  hist.unshift(q);
+  localStorage.setItem(HIST_KEY, JSON.stringify(hist.slice(0, 8)));
+  renderHistory();
+}
+function saveFilters(){
+  const o = {};
+  FILTER_IDS.forEach(id => { const el = document.getElementById(id); if(el) o[id] = el.value; });
+  localStorage.setItem(FILTER_KEY, JSON.stringify(o));
+}
+function restoreFilters(){
+  const o = readJSON(FILTER_KEY, null);
+  if(!o) return;
+  // URL 参数（如平面图 ?location_id= 直达）优先级高于记忆，不覆盖
+  const url = new URLSearchParams(location.search);
+  FILTER_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if(!el || !(id in o) || !o[id]) return;
+    if((id === 'q' && url.has('q')) || (id === 'fLocation' && url.has('location_id'))) return;
+    el.value = o[id];
+  });
+}
+renderHistory();
+// restoreFilters() 延后到字典/库位下拉选项填充完成后执行（见文件末尾 Promise.all）
+$('#resetFilter').onclick = () => {
+  FILTER_IDS.forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  localStorage.removeItem(FILTER_KEY);
+  search(0);
+};
 
 // 视图切换逻辑（默认桌面端也优先展示画廊，且记住用户选择）
 const listContainer = $('#listContainer');
@@ -174,7 +218,7 @@ function renderCards(items){
     card.className = 'item-card';
     card.onclick = () => location = '/items/' + it.id;
     const thumb = it.thumb
-      ? `<img class="thumb" src="${it.thumb}" loading="lazy" alt="">`
+      ? `<img class="thumb" src="${it.thumb}" loading="lazy" decoding="async" alt="">`
       : `<div class="thumb-empty">🪙<small>暂无影像</small></div>`;
     const gradeChip = it.grade_co
       ? `<span class="chip c-grade">${esc(it.grade_co + (it.grade_raw ? ' ' + it.grade_raw : ''))}</span>` : '<span></span>';
@@ -215,7 +259,7 @@ function renderTable(items){
     tr.className = 'rowlink';
     tr.onclick = () => location = '/items/' + it.id;
     const miniImg = it.thumb
-      ? `<img class="tbl-thumb" src="${it.thumb}" loading="lazy" alt="">`
+      ? `<img class="tbl-thumb" src="${it.thumb}" loading="lazy" decoding="async" alt="">`
       : `<div class="tbl-thumb-empty">🪙</div>`;
     const catSeries = [it.category, it.series].filter(Boolean).join(' / ');
     const gradeStr = (it.grade_co||'') + (it.grade_raw ? ' ' + it.grade_raw : '');
@@ -248,6 +292,7 @@ function render(){
 
 async function search(p){
   if(p !== undefined) page = p;
+  if(p === 0 || p === undefined){ rememberQuery($('#q').value); saveFilters(); }
   const params = new URLSearchParams();
   if($('#q').value) params.set('q', $('#q').value);
   if($('#fCategory').value) params.set('category', $('#fCategory').value);
@@ -308,11 +353,13 @@ $('#importFile').onchange = async e => {
 Promise.all([fill($('#fCategory'),'category'), fill($('#fSeries'),'series'),
              fill($('#fLevel'),'item_level'), fillLocs($('#fLocation'))])
   .then(() => {
-    // 平面格式图点击柜子 → ?location_id= 直达该柜藏品
-    const urlLoc = new URLSearchParams(location.search).get('location_id');
-    if(urlLoc) $('#fLocation').value = urlLoc;
-    if(new URLSearchParams(location.search).get('q'))
-      $('#q').value = new URLSearchParams(location.search).get('q');
+    restoreFilters();   // 选项已就绪，再恢复上次筛选条件
+    // 平面格式图点击柜子 → ?location_id= 直达该柜藏品（URL 参数优先级最高）
+    const qs = new URLSearchParams(location.search);
+    if(qs.get('location_id')) $('#fLocation').value = qs.get('location_id');
+    if(qs.get('q')) $('#q').value = qs.get('q');
+    if(qs.get('__draft')) $('#fStatus').value = 'draft';
+    if(qs.get('__loc') === 'none') $('#fLocation').value = 'none';
     search(0); loadStats();
   });
 

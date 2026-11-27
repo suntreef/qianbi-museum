@@ -25,7 +25,7 @@ from starlette.concurrency import run_in_threadpool
 from . import models
 from .services import llm as services_llm
 from .auth import COOKIE, hash_password, login_user, make_token, require_role
-from .config import BATCH_DIR, COOKIE_SECURE, DATA_DIR, PHOTO_DIR, PUB_TOKEN
+from .config import APP_VERSION, BATCH_DIR, COOKIE_SECURE, DATA_DIR, PHOTO_DIR, PUB_TOKEN
 from .ingest import attach_photo, confirm_item, create_manual, ingest_label
 from .models import get_conn, get_setting, set_setting
 from .services import photos
@@ -120,6 +120,13 @@ def _strip_financial(d: dict, role: str) -> dict:
 def _json(data: dict):
     from fastapi.responses import JSONResponse
     return JSONResponse(data)
+
+
+def _json_etag(data: dict, etag: str):
+    """带 ETag 的 JSON 响应：客户端可用 If-None-Match 换 304。"""
+    from fastapi.responses import JSONResponse
+    return JSONResponse(data, headers={"ETag": etag,
+                                      "Cache-Control": "private, no-cache"})
 
 
 def _client_ip(request: Request) -> str:
@@ -386,7 +393,23 @@ def search_items(request: Request, q: Optional[str] = None,
         tp = photos.ensure_thumb(tp) if tp else None   # 懒生成 480px 缩略图
         d["thumb"] = f"/media/{tp}" if tp else None
         items.append(_strip_financial(d, role))
-    return {"ok": True, "total": total, "items": items}
+    payload = {"ok": True, "total": total, "items": items}
+    # ETag：数据未变时返回 304，省掉响应体传输（万级列表翻页/筛选秒回）。
+    # 参与摘要：查询参数 + 总数 + 最大更新时间/最大 id，任何写操作都会改变幂等键。
+    import hashlib
+    with get_conn() as _c:
+        stamp = _c.execute(
+            "SELECT COALESCE(MAX(updated_at),''), COALESCE(MAX(id),0), "
+            "COALESCE((SELECT MAX(id) FROM photo),0) FROM item").fetchone()
+    raw = (f"{request.url.query}|{total}|{stamp[0]}|{stamp[1]}|{stamp[2]}|{role}"
+           f"|{APP_VERSION}").encode("utf-8", "ignore")
+    etag = '"' + hashlib.md5(raw).hexdigest() + '"'
+    inm = request.headers.get("if-none-match", "")
+    if inm == etag or etag in [x.strip() for x in inm.split(",")]:
+        from fastapi.responses import Response
+        return Response(status_code=304, headers={
+            "ETag": etag, "Cache-Control": "private, no-cache"})
+    return _json_etag(payload, etag)
 
 
 @router.get("/items/by-code/{code}")

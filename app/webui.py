@@ -31,13 +31,28 @@ def _ctx(request: Request, **kw) -> dict:
 
 @router.get("/")
 def home(request: Request):
-    return RedirectResponse("/capture" if _authed(request) else "/login", 303)
+    return RedirectResponse("/dashboard" if _authed(request) else "/login", 303)
+
+
+@router.get("/dashboard")
+def dashboard_page(request: Request):
+    if not _authed(request):
+        return RedirectResponse("/login", 303)
+    return templates.TemplateResponse(request, "dashboard.html", _ctx(request))
+
+
+@router.get("/pub")
+def pub_gallery_page(request: Request):
+    """馆藏精选展厅首页（免登录，展签扫码/馆内二维码可直接到达）。"""
+    if PUB_TOKEN and request.query_params.get("t") != PUB_TOKEN:
+        return RedirectResponse("/login", 303)
+    return templates.TemplateResponse(request, "pub_gallery.html", _ctx(request))
 
 
 @router.get("/login")
 def login_page(request: Request):
     if _authed(request):
-        return RedirectResponse("/capture", 303)
+        return RedirectResponse("/dashboard", 303)
     return templates.TemplateResponse(request, "login.html", _ctx(request))
 
 
@@ -49,7 +64,7 @@ def login_submit(request: Request, username: str = Form(""), password: str = For
         return templates.TemplateResponse(
             request, "login.html", _ctx(request, error="用户名或口令不对（连续失败将临时锁定）"),
             status_code=401)
-    resp = RedirectResponse("/capture", 303)
+    resp = RedirectResponse("/dashboard", 303)
     resp.set_cookie(COOKIE, make_token(user["id"]), httponly=True,
                     samesite="lax", max_age=30 * 86400, secure=COOKIE_SECURE)
     return resp

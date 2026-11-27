@@ -74,24 +74,33 @@ def save_image(data: bytes, item_id: int, shot_type: str,
 def ensure_thumb(rel_path: str) -> Optional[str]:
     """为已存照片生成/复用 480px 缩略图（同目录 thumbs/ 下），返回相对路径。
 
-    列表卡片流用缩略图，点开详情才加载原图——3000 件的列表秒开。
+    v0.10.0：优先 WebP（同质量体积约为 JPEG 的 65~75%，万级列表加载明显更快）；
+    老库已生成的 .jpg 缩略图继续复用，不强制重建，平滑升级。
     """
     src = PHOTO_DIR / rel_path   # Path 兼容正斜杠（含 Windows）
     if not src.exists():
         return None
-    dst = src.parent / "thumbs" / (src.stem + ".jpg")
-    rel = str(dst.relative_to(PHOTO_DIR)).replace("\\", "/")
-    if dst.exists():
-        return rel
+    thumb_dir = src.parent / "thumbs"
+    webp = thumb_dir / (src.stem + ".webp")
+    jpg = thumb_dir / (src.stem + ".jpg")
+    if webp.exists():
+        return str(webp.relative_to(PHOTO_DIR)).replace("\\", "/")
+    if jpg.exists():     # 老库兼容：直接用已有 JPEG
+        return str(jpg.relative_to(PHOTO_DIR)).replace("\\", "/")
     try:
         img = Image.open(src)
         img.load()
         if img.mode not in ("RGB", "L"):
             img = img.convert("RGB")
         img.thumbnail((480, 480), Image.LANCZOS)
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        img.save(dst, "JPEG", quality=82)
-        return rel
+        thumb_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            img.save(webp, "WEBP", quality=80, method=4)
+            return str(webp.relative_to(PHOTO_DIR)).replace("\\", "/")
+        except Exception:
+            # 极老 Pillow 无 WebP 支持时回退 JPEG，保证主流程不受影响
+            img.save(jpg, "JPEG", quality=82)
+            return str(jpg.relative_to(PHOTO_DIR)).replace("\\", "/")
     except Exception:
         return None
 

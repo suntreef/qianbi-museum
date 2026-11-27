@@ -10,7 +10,8 @@ from .api import router as api_router
 from .auth import ensure_default_admin
 from .backup import start_daily
 from .batch import start_worker
-from .config import LLM_API_KEY, PHOTO_DIR, STATIC_DIR
+from .config import APP_VERSION, LLM_API_KEY, PHOTO_DIR, STATIC_DIR
+from .extras import router as extras_router
 from .seeds.dict_seed import load_seeds
 from .services import ocr
 from .webui import router as web_router
@@ -38,11 +39,15 @@ async def security_headers(request: Request, call_next):
     resp.headers.setdefault(
         "Content-Security-Policy",
         "default-src 'self'; img-src 'self' data:; "
-        "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'")
+        "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
+        "manifest-src 'self'; worker-src 'self'; connect-src 'self'")
     # 藏品照片与缩略图内容不变，放心缓存一周；带版本号的静态资源同理
+    # PWA 入口文件不缓存，避免新版本发布后手机一直用旧清单
     p = request.url.path
     if p.startswith("/media/"):
         resp.headers["Cache-Control"] = "public, max-age=604800, immutable"
+    elif p in ("/manifest.webmanifest", "/sw.js", "/icon-192.png", "/icon-512.png"):
+        resp.headers["Cache-Control"] = "no-cache"
     elif p.startswith("/static/"):
         resp.headers["Cache-Control"] = "public, max-age=604800"
     return resp
@@ -50,8 +55,33 @@ async def security_headers(request: Request, call_next):
 
 app.include_router(web_router)
 app.include_router(api_router)
+app.include_router(extras_router)
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 app.mount("/media", StaticFiles(directory=str(PHOTO_DIR)), name="media")
+
+
+# PWA：manifest / service worker / 图标放在根路径（同源作用域覆盖整站）
+@app.get("/manifest.webmanifest", include_in_schema=False)
+def pwa_manifest():
+    from fastapi.responses import FileResponse
+    return FileResponse(STATIC_DIR / "manifest.webmanifest",
+                        media_type="application/manifest+json")
+
+
+@app.get("/sw.js", include_in_schema=False)
+def pwa_sw():
+    from fastapi.responses import FileResponse
+    return FileResponse(STATIC_DIR / "sw.js", media_type="application/javascript")
+
+
+@app.get("/icon-{size}.png", include_in_schema=False)
+def pwa_icon(size: str):
+    from fastapi.responses import FileResponse
+    f = STATIC_DIR / f"icon-{size}.png"
+    if size not in ("192", "512") or not f.exists():
+        from fastapi import HTTPException
+        raise HTTPException(404)
+    return FileResponse(f, media_type="image/png")
 
 
 @app.get("/api/health")

@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head-left">
+    <h2>馆藏工作台</h2>
+    <div class="sub">今日概览 · 待办聚合 · 快捷入口，一屏掌握全馆状态</div>
+  </div>
+  <div class="page-actions">
+    <a class="btn primary" href="/capture">📷 开始采集</a>
+    <a class="btn ghost" href="/items">🏛 浏览藏品</a>
+  </div>
+</div>
+
+<!-- 核心指标 -->
+<section class="statsbar" id="kpi"></section>
+
+<div class="dash-grid">
+  <!-- 左栏 -->
+  <div class="dash-col">
+    <div class="card">
+      <div class="card-head"><span>✅ 待办事项</span><span class="hint">按紧急度排序</span></div>
+      <div id="todos" class="todo-list"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><span>🕓 最近入库</span>
+        <a class="btn sm" href="/items">查看全部 →</a></div>
+      <div id="recent" class="recent-list"></div>
+    </div>
+
+    <div class="card" id="trendCard">
+      <div class="card-head"><span>📈 近 14 天入库趋势</span><span class="hint" id="trendSum"></span></div>
+      <div id="trend" class="trend-chart"></div>
+    </div>
+  </div>
+
+  <!-- 右栏 -->
+  <div class="dash-col">
+    <div class="card">
+      <div class="card-head"><span>🚀 快捷入口</span></div>
+      <div class="quick-grid" id="quick"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><span>🗺 库位分布</span>
+        <a class="btn sm" href="/locations">平面图 →</a></div>
+      <div id="locDist" class="loc-dist"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><span>⚡ 批量识别</span>
+        <a class="btn sm" href="/batch">全部任务 →</a></div>
+      <div id="jobs" class="job-list"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><span>🛡 备份状态</span></div>
+      <div id="backup" class="backup-box"></div>
+      {% if user and user.role == 'admin' %}
+      <div class="btns">
+        <a class="btn ghost sm" href="/api/backup/db" download>💾 仅数据库</a>
+        <a class="btn ghost sm" href="/api/export/all" download>📦 导出全库 ZIP</a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ADMIN = {{ 'true' if user and user.role == 'admin' else 'false' }};
+const STAFF = {{ 'true' if user and user.role in ('admin','staff') else 'false' }};
+
+async function load(){
+  const r = await fetch('/api/dashboard');
+  if(r.status === 401) return location = '/login';
+  const d = await r.json();
+
+  $('#kpi').innerHTML = [
+    card(d.total, '馆藏总数', ''),
+    card(d.month, '本月新入库', 'gold'),
+    card(d.draft, '草稿待确认', d.draft ? 'warn' : ''),
+    card(d.no_photo, '待补拍影像', d.no_photo ? 'warn' : ''),
+    card(d.pub_views, '扫码导览人次', ''),
+    card(d.photos, '高清影像', ''),
+  ].join('');
+  function card(v, k, cls){
+    return `<div class="stat-card ${cls}"><div class="v">${Number(v).toLocaleString()}</div><div class="k">${k}</div></div>`;
+  }
+
+  const todos = [
+    {n: d.draft, t: '草稿待确认', s: '识别后未核入的藏品', u: '/items?__draft=1', i: '📝'},
+    {n: d.no_photo, t: '待补拍正面照', s: '档案缺主图，建议尽快补齐', u: '/items?__draft=1', i: '📸'},
+    {n: d.no_loc, t: '未归入库位', s: '在库藏品尚未分配展柜', u: '/items?__loc=none', i: '🗺'},
+  ].filter(x => x.n > 0);
+  $('#todos').innerHTML = todos.length ? todos.map(x => `
+    <a class="todo-row" href="${x.u}">
+      <span class="todo-ico">${x.i}</span>
+      <span class="todo-body"><b>${x.t}</b><small>${x.s}</small></span>
+      <span class="todo-count">${x.n}</span><span class="todo-arrow">→</span>
+    </a>`).join('') : '<div class="dash-empty">🎉 全部待办已清空，档案很健康</div>';
+
+  $('#recent').innerHTML = d.recent.length ? d.recent.map(x => `
+    <a class="recent-row" href="/items/${x.id}">
+      ${x.thumb ? `<img src="${x.thumb}" loading="lazy" decoding="async" alt="">`
+                : `<span class="recent-ph">🪙</span>`}
+      <span class="recent-body"><b>${esc(x.name || x.item_code || '未命名')}</b>
+        <small>${esc(x.item_code || '')} · ${esc(x.created_at || '')}</small></span>
+      <span class="chip c-${esc(x.status||'draft')}">${esc(x.status||'')}</span>
+    </a>`).join('') : '<div class="dash-empty">还没有藏品，去「采集」录入第一件吧</div>';
+
+  // 趋势迷你柱图
+  const trend = d.trend || [];
+  const max = Math.max(1, ...trend.map(t => t.n));
+  $('#trendSum').textContent = `合计 ${trend.reduce((a,b)=>a+b.n,0)} 件`;
+  $('#trend').innerHTML = trend.length ? trend.map(t => `
+    <div class="trend-col" title="${esc(t.d)}：${t.n} 件">
+      <div class="trend-bar" style="height:${Math.max(6, t.n/max*100)}%"></div>
+      <small>${esc(t.d.slice(5))}</small></div>`).join('')
+    : '<div class="dash-empty">近 14 天暂无入库</div>';
+
+  const quick = [
+    {u:'/capture', i:'📷', t:'拍照录入', s:'扫码/标签识别'},
+    {u:'/batch', i:'⚡', t:'批量识别', s:'存量冷启动'},
+    {u:'/items', i:'🏛', t:'藏品总库', s:'检索与筛选'},
+    {u:'/inventory', i:'📋', t:'一键盘点', s:'扫码核对'},
+    ...(ADMIN ? [{u:'/locations', i:'🗺', t:'库位平面图', s:'展柜摆放'},
+                 {u:'/checkup', i:'🩺', t:'档案体检', s:'数据质量'},
+                 {u:'/settings', i:'⚙️', t:'站点设置', s:'馆名与LOGO'}] : []),
+    {u:'/pub', i:'🌐', t:'精选展厅', s:'观众视角预览'},
+  ].filter(x => STAFF || !['/batch','/inventory'].includes(x.u));
+  $('#quick').innerHTML = quick.map(x => `
+    <a class="quick-item" href="${x.u}"><span class="ico">${x.i}</span>
+      <b>${x.t}</b><small>${x.s}</small></a>`).join('');
+
+  const locs = d.by_loc || [];
+  const lmax = Math.max(1, ...locs.map(l => l.count));
+  $('#locDist').innerHTML = locs.length ? locs.map(l => `
+    <a class="loc-row" href="/items?location_id=${l.id}">
+      <span class="loc-name">${esc(l.code ? l.code+' · ' : '')}${esc(l.name)}</span>
+      <span class="loc-track"><span class="loc-fill" style="width:${l.count/lmax*100}%"></span></span>
+      <b>${l.count}</b></a>`).join('') : '<div class="dash-empty">尚未建立库位</div>';
+
+  $('#jobs').innerHTML = d.jobs.length ? d.jobs.map(j => {
+    const pct = j.total ? Math.round(j.done / j.total * 100) : 0;
+    return `<div class="job-row"><div class="job-head"><b>任务 #${j.id}</b>
+      <span class="chip ${j.status==='running'?'c-reviewing':'c-in_stock'}">${j.status==='running'?'进行中':'已完成'}</span></div>
+      <div class="pbar"><div class="pfill" style="width:${pct}%"></div></div>
+      <small>${j.done}/${j.total} · 识别 ${j.ok} · 重复 ${j.dup} · 失败 ${j.fail}</small></div>`;
+  }).join('') : '<div class="dash-empty">还没有批量任务</div>';
+
+  const b = d.backup || {};
+  const ok = b.last_ok === '1';
+  $('#backup').innerHTML = `<div class="backup-line">
+      <span class="backup-dot ${b.last_at ? (ok ? 'ok':'bad') : 'idle'}"></span>
+      <div><b>${b.last_at ? (ok ? '备份正常' : '上次备份失败') : '尚未执行备份'}</b>
+      <small>${b.last_at ? '最近一次：' + esc(b.last_at) +
+          (b.last_size ? ' · ' + (Number(b.last_size)/1048576).toFixed(1) + ' MB' : '') +
+          (b.count ? ' · 保留 ' + esc(b.count) + ' 份' : '')
+        : '系统每天自动备份到 data/backups/（保留 30 份）'}</small></div></div>`;
+}
+load();
+</script>
+{% endblock %}

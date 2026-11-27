@@ -44,9 +44,27 @@
   .audio-card .cap{font-size:12.5px;color:var(--gold);margin-bottom:10px;letter-spacing:1px}
   .audio-card audio{width:100%;height:40px}
 
-  .gallery{display:flex;flex-direction:column;gap:14px;margin:18px 0}
-  .gallery img{width:100%;border-radius:16px;cursor:zoom-in;display:block;
-    border:1px solid var(--gold-line);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+  .gallery{position:relative;margin:18px 0}
+  .car-track{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;
+    scroll-behavior:smooth;-webkit-overflow-scrolling:touch;scrollbar-width:none;border-radius:16px}
+  .car-track::-webkit-scrollbar{display:none}
+  .car-slide{flex:0 0 100%;scroll-snap-align:center;position:relative}
+  .car-slide img{width:100%;aspect-ratio:4/3;object-fit:contain;cursor:zoom-in;display:block;
+    border:1px solid var(--gold-line);border-radius:16px;background:#101312;
+    box-shadow:0 10px 30px rgba(0,0,0,.5)}
+  .car-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:2;
+    width:36px;height:36px;border-radius:50%;border:1px solid var(--gold-line);
+    background:rgba(16,19,17,.78);color:var(--gold);font-size:18px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
+  .car-nav.prev{left:8px} .car-nav.next{right:8px}
+  .car-nav[disabled]{opacity:.25;cursor:default}
+  .car-dots{display:flex;justify-content:center;gap:7px;margin-top:12px}
+  .car-dots button{width:7px;height:7px;padding:0;border:0;border-radius:50%;
+    background:#4a4d47;cursor:pointer;transition:all .2s}
+  .car-dots button.active{background:var(--gold);width:20px;border-radius:4px}
+  .car-count{position:absolute;top:10px;right:12px;z-index:2;font-family:var(--mono);
+    font-size:11px;padding:3px 9px;border-radius:999px;color:var(--gold-light);
+    background:rgba(0,0,0,.6);border:1px solid var(--gold-line)}
 
   .info-card{background:var(--panel);border:1px solid var(--gold-line);
     border-radius:16px;overflow:hidden;margin-top:18px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
@@ -98,13 +116,66 @@ fetch('/api/pub/item/' + encodeURIComponent('{{ code }}')).then(r => {
   if(d.intro_audio) html += `<div class="audio-card">
     <div class="cap">🎧 语音讲解 · 约 30 秒</div>
     <audio controls src="${esc(d.intro_audio)}"></audio></div>`;
-  html += `<div class="gallery">${(d.photos||[]).map(u => `<img src="${u}" loading="lazy">`).join('')}</div>`;
+  const shotLabel = {front:'正面', back:'背面', edge:'边齿', detail:'局部',
+                     label:'标签', holder:'评级盒'};
+  const photos = d.photos || [];
+  if(photos.length){
+    html += `<div class="gallery">
+      <span class="car-count" id="carCount">1 / ${photos.length}</span>
+      <button class="car-nav prev" id="carPrev" aria-label="上一张">‹</button>
+      <button class="car-nav next" id="carNext" aria-label="下一张">›</button>
+      <div class="car-track" id="carTrack">${photos.map((u,i) =>
+        `<div class="car-slide"><img src="${u}" loading="${i?'lazy':'eager'}" decoding="async"
+           alt="藏品影像 ${i+1}" data-idx="${i}"></div>`).join('')}</div>
+      <div class="car-dots" id="carDots">${photos.map((_,i) =>
+        `<button data-i="${i}" class="${i?'':'active'}" aria-label="第 ${i+1} 张"></button>`).join('')}</div>
+    </div>`;
+  }
   const rows = FIELDS.filter(([f]) => d[f]).map(([f, label]) =>
     `<tr><td>${label}</td><td>${f === 'item_code' ? `<span class="mono">${esc(d[f])}</span>` : esc(d[f])}</td></tr>`).join('');
   if(rows) html += `<div class="info-card"><div class="card-cap">藏品档案</div><table>${rows}</table></div>`;
   document.getElementById('main').innerHTML = html;
   document.title = (d.name || '藏品导览') + ' · {{ site.name }}';
-  document.querySelectorAll('.gallery img').forEach(im => {
+
+  // 轮播逻辑：滑动 / 按钮 / 指示点 / 键盘 ←→，点击图片进灯箱
+  const track = document.getElementById('carTrack');
+  const n = photos.length;
+  let cur = 0;
+  const setCur = i => {
+    cur = Math.max(0, Math.min(n-1, i));
+    if(track) track.scrollTo({left: cur * track.clientWidth, behavior:'smooth'});
+    const cnt = document.getElementById('carCount');
+    if(cnt) cnt.textContent = `${cur+1} / ${n}`;
+    document.querySelectorAll('#carDots button').forEach((b,bi) =>
+      b.classList.toggle('active', bi === cur));
+    const pv = document.getElementById('carPrev'), nx = document.getElementById('carNext');
+    if(pv) pv.disabled = cur === 0;
+    if(nx) nx.disabled = cur === n-1;
+  };
+  if(n){
+    setCur(0);
+    document.getElementById('carPrev').onclick = () => setCur(cur-1);
+    document.getElementById('carNext').onclick = () => setCur(cur+1);
+    document.querySelectorAll('#carDots button').forEach(b =>
+      b.onclick = () => setCur(parseInt(b.dataset.i)));
+    track.addEventListener('scroll', () => {
+      const i = Math.round(track.scrollLeft / track.clientWidth);
+      if(i !== cur && i >= 0 && i < n){
+        cur = i;
+        document.getElementById('carCount').textContent = `${cur+1} / ${n}`;
+        document.querySelectorAll('#carDots button').forEach((b,bi) =>
+          b.classList.toggle('active', bi === cur));
+        document.getElementById('carPrev').disabled = cur === 0;
+        document.getElementById('carNext').disabled = cur === n-1;
+      }
+    }, {passive:true});
+    document.addEventListener('keydown', e => {
+      if(!document.getElementById('lightbox').hidden) return;
+      if(e.key === 'ArrowLeft') setCur(cur-1);
+      if(e.key === 'ArrowRight') setCur(cur+1);
+    });
+  }
+  document.querySelectorAll('.car-slide img').forEach(im => {
     im.onclick = () => {
       const lb = document.getElementById('lbImg');
       lb.style.transform = '';

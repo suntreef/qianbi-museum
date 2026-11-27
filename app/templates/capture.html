@@ -5,6 +5,14 @@
   <p class="sub">拍完标签出一张确认卡：核对信息 → 拍正反面 → 点「确认入库」。
   识别不出的字段先空着，管理员后台补——宁空勿错。入库成功有震动与提示音确认。</p>
 </div>
+<div id="draftPanel" class="draft-panel" hidden>
+  <div class="draft-head">
+    <b>📝 待确认草稿 <span id="draftCount" class="badge">0</span></b>
+    <button class="mini" id="draftToggle">展开 / 收起</button>
+  </div>
+  <div id="draftList" class="draft-list"></div>
+</div>
+
 <div id="queue"></div>
 
 <nav class="fab-bar">
@@ -238,6 +246,31 @@ async function confirmCard(card, id){
   else { feedback(false); btn.textContent = '✅ 确认入库';
          toast('保存失败：' + (d.detail || d.error || ''), false); }
 }
+
+// 草稿待确认：中断后回来可直接点进档案继续核对，不必重新识别
+async function loadDrafts(){
+  const r = await fetch('/api/pending');
+  if(r.status === 401) return location = '/login';
+  const d = await r.json();
+  const panel = $('#draftPanel');
+  if(!d.count){ panel.hidden = true; return; }
+  panel.hidden = false;
+  $('#draftCount').textContent = d.count;
+  $('#draftList').innerHTML = d.items.map(x => `
+    <a class="draft-row" href="/items/${x.id}">
+      <span class="draft-ico">🪙</span>
+      <span class="draft-body"><b>${esc(x.name || x.cert_no || ('草稿 #'+x.id))}</b>
+        <small>${esc(x.cert_no||'')} ${x.grade_raw? '· '+esc(x.grade_raw):''} · ${esc(x.created_at||'')}</small></span>
+      <span class="draft-arrow">核对 →</span></a>`).join('');
+}
+const _esc = s => String(s ?? '').replace(/[&<>"']/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function esc(s){ return _esc(s); }
+$('#draftToggle').onclick = () => {
+  const list = $('#draftList');
+  list.hidden = !list.hidden;
+};
+loadDrafts();
 
 $('#labelInput').onchange = e => { handleLabelFiles([...e.target.files]); e.target.value=''; };
 $('#manualBtn').onclick = async () => {

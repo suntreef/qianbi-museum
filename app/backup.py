@@ -12,12 +12,17 @@ from pathlib import Path
 from typing import Optional
 
 from .config import DATA_DIR, DB_PATH
+from .models import set_setting
 
 KEEP = 30
 
 
 def run_backup_now() -> Optional[str]:
-    """立即做一次一致性备份，返回备份文件路径；失败返回 None。"""
+    """立即做一次一致性备份，返回备份文件路径；失败返回 None。
+
+    v0.10.0：成功/失败都把结果写进 setting 表，工作台、设置页与站内通知
+    可直接读取，用户不必进容器翻日志就能确认"今天到底备没备上"。
+    """
     try:
         bdir = DATA_DIR / "backups"
         bdir.mkdir(parents=True, exist_ok=True)
@@ -33,8 +38,17 @@ def run_backup_now() -> Optional[str]:
         files = sorted(bdir.glob("museum_*.db"))
         for f in files[:-KEEP]:
             f.unlink(missing_ok=True)
+        set_setting("backup_last_at", datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+        set_setting("backup_last_ok", "1")
+        set_setting("backup_last_size", str(dst.stat().st_size))
+        set_setting("backup_last_count", str(len(files[-KEEP:])))
         return str(dst)
     except Exception:
+        try:
+            set_setting("backup_last_at", datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+            set_setting("backup_last_ok", "0")
+        except Exception:
+            pass
         return None
 
 
