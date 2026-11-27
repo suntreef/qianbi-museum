@@ -22,6 +22,17 @@
   <p class="hint" id="state"></p>
 </div>
 
+<div class="card sysinfo">
+  <div class="card-head"><span>ℹ️ 系统信息</span></div>
+  <div class="sysinfo-grid">
+    <div class="sysinfo-item"><span class="k">当前版本</span><span class="v mono">v{{ version }}</span></div>
+    <div class="sysinfo-item"><span class="k">部署方式</span><span class="v">本地 NAS · Docker</span></div>
+    <div class="sysinfo-item"><span class="k">数据存储</span><span class="v">SQLite（全部数据在 data/ 目录）</span></div>
+    <div class="sysinfo-item"><span class="k">更新方式</span><span class="v">docker compose pull && docker compose up -d</span></div>
+  </div>
+  <p class="hint" style="margin-top:12px">更新后回到本页核对版本号是否变化，即可确认已运行最新版本。</p>
+</div>
+
 <script>
 const $ = s => document.querySelector(s);
 async function j(url, opt){

@@ -6,7 +6,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from .auth import COOKIE, current_user, login_user, make_token
-from .config import COOKIE_SECURE, PHOTO_DIR, PUB_TOKEN
+from .config import APP_VERSION, COOKIE_SECURE, PHOTO_DIR, PUB_TOKEN
 from .models import get_setting
 
 router = APIRouter()
@@ -25,7 +25,8 @@ def _site() -> dict:
 
 
 def _ctx(request: Request, **kw) -> dict:
-    return {"user": current_user(request), "site": _site(), **kw}
+    return {"user": current_user(request), "site": _site(),
+            "version": APP_VERSION, **kw}
 
 
 @router.get("/")

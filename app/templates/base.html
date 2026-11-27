@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{{ site.name or '钱币博物馆' }} · 典藏数字化管理</title>
-<link rel="stylesheet" href="/static/app.css?v=20261127a">
-<meta name="theme-color" content="#19211f">
+<link rel="stylesheet" href="/static/app.css?v=20261128a">
+<meta name="theme-color" content="#1a2422">
 </head>
 <body>
 <header class="topbar">
@@ -18,6 +18,7 @@
         <span class="sub-en">Numismatic Museum</span>
       </span>
     </a>
+    <span class="ver-badge" title="当前系统版本">v{{ version }}</span>
     <nav id="topNav" class="desk-nav">
       {% if user %}
       <a href="/capture" data-nav="/capture">📷 采集</a>
@@ -43,14 +44,14 @@
 <main>{% block content %}{% endblock %}</main>
 
 {% if user %}
-<nav class="mobile-dock" id="mobileDock">
+<nav class="mobile-dock" id="mobileDock" aria-label="主导航">
   <a href="/capture" data-nav="/capture"><span class="ico">📷</span><span>采集</span></a>
   <a href="/items" data-nav="/items"><span class="ico">🏛</span><span>藏品</span></a>
   <a href="/batch" data-nav="/batch"><span class="ico">⚡</span><span>批量</span></a>
   {% if user.role in ('admin', 'staff') %}
   <a href="/inventory" data-nav="/inventory"><span class="ico">📋</span><span>盘点</span></a>
   {% endif %}
-  <button type="button" id="dockMore"><span class="ico">⋯</span><span>更多</span></button>
+  <button type="button" id="dockMore" aria-label="更多功能"><span class="ico">⋯</span><span>更多</span></button>
 </nav>
 
 <div class="mobile-sheet" id="mobileSheet" hidden>
@@ -77,6 +78,7 @@
       {% endif %}
     </div>
     <button class="sheet-logout" type="button" id="sheetLogout">退出登录</button>
+    <div class="sheet-ver">系统版本 v{{ version }}</div>
   </div>
 </div>
 {% endif %}
