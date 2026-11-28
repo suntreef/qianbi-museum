@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>藏品导览</title>
+<link rel="icon" type="image/png" href="/icon-192.png">
 <style>
   :root{
     --gold:#c8a562; --gold-soft:rgba(200,165,98,.12); --gold-line:rgba(200,165,98,.28);
@@ -103,7 +104,7 @@ const FIELDS = [["category","品类"],["series","系列"],["dynasty","朝代"],[
   ["note_type","券种/类型"],["printer","印刷厂"],["doc_type","文书类型"],["era","年号/品种"],
   ["denomination","面值"],["variety","版别"],["material","材质"],["year_text","纪年"],
   ["region","地域"],["grade_co","评级公司"],["grade_raw","品相"],
-  ["level","等级"],["catalog_ref","目录号"],["cert_no","评级编号"],["intro_text","介绍"]];
+  ["level","等级"],["catalog_ref","目录号"],["cert_no","评级编号"]];
 fetch('/api/pub/item/' + encodeURIComponent('{{ code }}')).then(r => {
   if(!r.ok) throw 0;
   return r.json();
@@ -131,6 +132,8 @@ fetch('/api/pub/item/' + encodeURIComponent('{{ code }}')).then(r => {
         `<button data-i="${i}" class="${i?'':'active'}" aria-label="第 ${i+1} 张"></button>`).join('')}</div>
     </div>`;
   }
+  if(d.intro_text) html += `<div class="info-card"><div class="card-cap">讲解简介</div>
+    <p style="margin:0;line-height:1.9;font-size:14px;color:#ddd8c9">${esc(d.intro_text)}</p></div>`;
   const rows = FIELDS.filter(([f]) => d[f]).map(([f, label]) =>
     `<tr><td>${label}</td><td>${f === 'item_code' ? `<span class="mono">${esc(d[f])}</span>` : esc(d[f])}</td></tr>`).join('');
   if(rows) html += `<div class="info-card"><div class="card-cap">藏品档案</div><table>${rows}</table></div>`;

@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>馆藏精选 · {{ site.name }}</title>
-<link rel="stylesheet" href="/static/app.css?v=0.10.0">
+<link rel="stylesheet" href="/static/app.css?v=0.10.1">
 <meta name="theme-color" content="#1a2422">
+<link rel="icon" type="image/png" href="/icon-192.png">
 <style>
   body.pub { background: #0e1012; color: #eeeae0; }
   .pub-wrap { max-width: 1120px; margin: 0 auto; padding: 0 18px 64px; }
@@ -41,6 +42,8 @@
     display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; }
   .pub-card .code { font-family:var(--mono); font-size:11px; color:#938f84; }
   .pub-card .tags { margin-top:9px; display:flex; gap:6px; flex-wrap:wrap; }
+  .pub-card .intro { margin-top:9px; font-size:12px; line-height:1.7; color:#b5b1a4;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   .pub-tag { font-size:11px; padding:2px 9px; border-radius:999px;
     border:1px solid rgba(200,165,100,.4); color:var(--gold); background:rgba(200,165,100,.08); }
   .pub-empty { text-align:center; color:#8b887e; padding:64px 0; }
@@ -92,7 +95,9 @@ async function load(q){
           ${x.level ? `<span class="pub-tag">${esc(x.level)}</span>` : ''}
           ${x.grade_co ? `<span class="pub-tag">${esc(x.grade_co)}${x.grade_raw?' '+esc(x.grade_raw):''}</span>` : ''}
           ${x.bank ? `<span class="pub-tag">${esc(x.bank)}</span>` : ''}
-        </div></div></a>`).join('')
+        </div>
+        ${x.intro_text ? `<div class="intro">${esc(String(x.intro_text).length > 48 ? String(x.intro_text).slice(0, 48) + '…' : x.intro_text)}</div>` : ''}
+        </div></a>`).join('')
     : '<div class="pub-empty">没有找到匹配的藏品</div>';
 }
 $('#go').onclick = () => load($('#q').value.trim());

@@ -24,6 +24,7 @@ from starlette.concurrency import run_in_threadpool
 
 from . import models
 from .services import llm as services_llm
+from .services import intro as services_intro
 from .auth import COOKIE, hash_password, login_user, make_token, require_role
 from .config import APP_VERSION, BATCH_DIR, COOKIE_SECURE, DATA_DIR, PHOTO_DIR, PUB_TOKEN
 from .ingest import attach_photo, confirm_item, create_manual, ingest_label
@@ -907,6 +908,14 @@ async def import_xlsx(file: UploadFile = File(...), user: dict = Depends(require
                 status_raw = cell(row, "状态")
                 status = rev_status.get(str(status_raw).strip(), "in_stock") \
                     if status_raw else "in_stock"
+                # 导入即配游客简介：模板生成（不调大模型，批量导入不卡顿），
+                # 表格里自带「介绍」列则不覆盖
+                if not (fields.get("intro_text") or "").strip():
+                    try:
+                        fields["intro_text"] = services_intro.generate(
+                            fields, use_llm=False)[0]
+                    except Exception:
+                        fields["intro_text"] = None
                 cur = conn.execute(
                     f"""INSERT INTO item(status, item_code, {', '.join(fields.keys())})
                         VALUES(?, ?, {', '.join('?' * len(fields))})""",
@@ -1085,32 +1094,6 @@ VOICES = {"xiaoxiao": "zh-CN-XiaoxiaoNeural",
           "yunxi": "zh-CN-YunxiNeural"}
 
 
-def _intro_template(d: dict) -> str:
-    """无大模型插口时的模板兜底：由档案字段拼一段口语化介绍。"""
-    parts = []
-    if d.get("name"):
-        parts.append(f"这件藏品是{d['name']}")
-    era = d.get("year_text") or d.get("era")
-    if era:
-        parts.append(f"铸造发行于{era}")
-    if d.get("bank"):
-        parts.append(f"由{d['bank']}发行")
-    if d.get("printer"):
-        parts.append(f"{d['printer']}印制")
-    if d.get("denomination"):
-        parts.append(f"面值{d['denomination']}")
-    if d.get("material"):
-        parts.append(f"{d['material']}质")
-    s = "，".join(parts)
-    if s:
-        s += "。"
-    if d.get("variety"):
-        s += f"版别特征：{d['variety']}。"
-    if d.get("level"):
-        s += f"本馆定级为{d['level']}。"
-    return s[:200]
-
-
 @router.post("/items/{item_id}/intro/generate")
 def intro_generate(item_id: int, user: dict = Depends(require_staff)):
     with get_conn() as conn:
@@ -1118,24 +1101,7 @@ def intro_generate(item_id: int, user: dict = Depends(require_staff)):
         if not row:
             raise HTTPException(404, "藏品不存在")
         d = dict(row)
-    summary = "；".join(f"{k}：{v}" for k, v in {
-        "名称": d.get("name"), "品类": d.get("category"), "系列": d.get("series"),
-        "机构": d.get("bank"), "券种": d.get("note_type"), "年号": d.get("era"),
-        "面值": d.get("denomination"), "纪年": d.get("year_text"),
-        "印刷厂": d.get("printer"), "材质": d.get("material"), "版别": d.get("variety"),
-        "评级": " ".join(str(x) for x in (d.get("grade_co"), d.get("grade_raw")) if x),
-        "备注": d.get("notes"),
-    }.items() if v)
-    if services_llm.is_enabled():
-        prompt = ("你是钱币博物馆的讲解员。根据下面的藏品档案，写一段面向普通观众的口语化介绍，"
-                  "约120字（朗读约30秒），讲来历和看点，不要罗列字段、不要客套的开头和结尾：\n"
-                  + summary)
-        text = services_llm.chat(prompt, None, 400).strip().strip('"')
-        source = "AI生成"
-    else:
-        text = _intro_template(d)
-        source = "模板生成"
-    text = text[:220]
+    text, source = services_intro.generate(d)   # LLM 优先，无 Key 模板兜底，≤100 字
     with get_conn() as conn:
         conn.execute("UPDATE item SET intro_text=? WHERE id=?", (text, item_id))
         conn.execute(

@@ -15,6 +15,7 @@ from .adapters import rules, webfetch
 from .adapters.registry import company_for_url, is_non_cert_url, lookup_url_for
 from .config import PHOTO_DIR
 from .models import get_conn
+from .services import intro as services_intro
 from .services import ocr, photos, qr, years
 
 # 确认时允许写入的字段白名单（与 item 表列一一对应）
@@ -377,6 +378,29 @@ def confirm_item(item_id: int, fields: dict, confirm: bool,
                 "item_code, intro_text, catalog_ref "
                 "FROM item WHERE id=?", (item_id,)).fetchone()
             models.fts_sync(conn, item_id, dict(row2))
+
+        # 入库即自动生成 ≤100 字游客简介：LLM 优先，未配 Key 模板兜底。
+        # 已有简介（人工填写 / 导入自带）不覆盖；生成失败不阻断入库。
+        if confirm or new_status == "in_stock":
+            it_row = conn.execute(
+                "SELECT intro_text FROM item WHERE id=?", (item_id,)).fetchone()
+            if it_row and not (it_row["intro_text"] or "").strip():
+                try:
+                    full = dict(conn.execute(
+                        "SELECT * FROM item WHERE id=?", (item_id,)).fetchone())
+                    text, source = services_intro.generate(full)
+                    conn.execute("UPDATE item SET intro_text=? WHERE id=?",
+                                 (text, item_id))
+                    conn.execute(
+                        "INSERT INTO event(item_id, kind, detail, operator) "
+                        "VALUES(?,?,?,?)",
+                        (item_id, "介绍生成", f"{source}自动，{len(text)}字",
+                         operator or "system"))
+                    full["intro_text"] = text
+                    models.fts_sync(conn, item_id, full)
+                except Exception:
+                    pass   # 简介是增强项，任何异常都不影响入库主流程
+
         if new_status and new_status != row["status"]:
             detail = f"{row['status']} → {new_status}"
             if confirm and item_code:

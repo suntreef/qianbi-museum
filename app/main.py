@@ -50,6 +50,10 @@ async def security_headers(request: Request, call_next):
         resp.headers["Cache-Control"] = "no-cache"
     elif p.startswith("/static/"):
         resp.headers["Cache-Control"] = "public, max-age=604800"
+    else:
+        # 页面文档与 API 一律协商缓存：升级新版本后浏览器立即拿到新 HTML，
+        # 不会出现「新版 HTML + 旧缓存 CSS」的样式错配（统计卡竖排重叠的根源）
+        resp.headers.setdefault("Cache-Control", "no-cache")
     return resp
 
 
