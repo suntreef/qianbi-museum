@@ -2,40 +2,47 @@
 {% block content %}
 <div class="page-head">
   <div class="page-head-left">
-    <h2>馆藏数字总库</h2>
+    <h2>馆藏精品</h2>
     <div class="sub">多维检索、品相评级核验与库位台账管理</div>
   </div>
-  {% if user and user.role == 'admin' %}
   <div class="page-actions">
-    <a class="btn ghost sm" href="#" id="exportBtn"><svg class="ic"><use href="#i-down"/></svg>导出筛选台账</a>
+    {% if user and user.role == 'admin' %}
+    <a class="btn ghost sm" href="#" id="exportBtn"><svg class="ic"><use href="#i-down"/></svg>导出台账</a>
     <a class="btn ghost sm" href="/api/export/register" download><svg class="ic"><use href="#i-book"/></svg>总登记账</a>
-    <a class="btn ghost sm" href="#" id="importBtn"><svg class="ic"><use href="#i-up"/></svg>导入 Excel</a>
+    <a class="btn ghost sm" href="#" id="importBtn"><svg class="ic"><use href="#i-up"/></svg>导入</a>
     <input type="file" id="importFile" accept=".xlsx" hidden>
-    <a class="btn ghost sm" href="/api/backup/db" download><svg class="ic"><use href="#i-database"/></svg>备份数据库</a>
+    {% endif %}
+    <button class="head-search" id="searchToggle" aria-label="搜索"><svg class="ic"><use href="#i-search"/></svg></button>
   </div>
-  {% endif %}
 </div>
 
-<section class="statsbar" id="statsbar"></section>
+<!-- 分类 Tab 条（国博馆藏精品式：全部/纸币/银元/铜钱…，激活红短线） -->
+<div class="cat-tabs" id="catTabs">
+  <button class="cat-tab active" data-cat="">全部</button>
+  <!-- 品类 Tab 由 JS 按字典填充 -->
+  <button class="cat-more" id="dimsToggle" aria-label="更多筛选"><svg class="ic"><use href="#i-more"/></svg></button>
+</div>
 
-<section class="filter-panel" id="filterPanel">
+<!-- 点放大镜展开的搜索行 -->
+<section class="filter-panel" id="searchPanel" hidden>
   <div class="filters">
     <input class="input grow" id="q" list="searchHistory" autocomplete="off"
            placeholder="搜索名称 / 发行机构 / 馆内编号 / 冠字号 / 备注…">
     <datalist id="searchHistory"></datalist>
     <button class="btn primary" id="go">查询</button>
-    <button class="btn sm" id="dimsToggle" style="display:none">筛选 ▾</button>
-    <button class="btn sm" id="resetFilter" title="清空全部筛选条件">↺ 重置</button>
+    <button class="btn sm ghost" id="resetFilter" title="清空全部筛选条件">↺ 重置</button>
   </div>
+</section>
+
+<!-- ≡ 展开的维度筛选 -->
+<section class="filter-panel" id="dimsPanel" hidden>
   <div class="filters dims" id="dims">
-    <select class="input" id="fCategory"><option value="">全部品类</option></select>
     <select class="input" id="fSeries"><option value="">全部系列</option></select>
     <select class="input" id="fStatus">
       <option value="">全部状态</option>
       <option value="draft">草稿</option><option value="in_stock">在库</option>
       <option value="reviewing">送评中</option><option value="exhibited">展出中</option>
-      <option value="lent">借出</option><option value="lost">丢失</option>
-      <option value="retired">注销</option>
+      <option value="lent">借出</option><option value="lost">丢失</option><option value="retired">注销</option>
     </select>
     <select class="input" id="fLevel"><option value="">全部等级</option></select>
     <select class="input" id="fLocation"><option value="">全部库位</option><option value="none">未入库位</option></select>
@@ -50,24 +57,27 @@
       <option value="code">排序：编号 ↑</option>
     </select>
   </div>
-
-  <div class="filter-bar-bottom">
-    <div class="hint">
-      <strong id="total" style="color:var(--ink)">加载中…</strong>
-      <span style="margin:0 8px;opacity:.3">|</span>
-      <a href="#" id="needPhotosLink">待补拍清单</a>
-    </div>
-    <div class="view-switch" id="viewSwitch">
-      <button type="button" data-view="cards"><svg class="ic"><use href="#i-image"/></svg>画廊展柜</button>
-      <button type="button" data-view="table"><svg class="ic"><use href="#i-file"/></svg>紧凑台账</button>
-    </div>
-  </div>
 </section>
+
+<div class="filter-bar-bottom" style="margin-top:0">
+  <div class="hint">
+    <strong id="total" style="color:var(--ink)">加载中…</strong>
+    <span style="margin:0 8px;opacity:.3">|</span>
+    <a href="#" id="needPhotosLink">待补拍清单</a>
+  </div>
+  <div class="view-switch" id="viewSwitch">
+    <button type="button" data-view="cards"><svg class="ic"><use href="#i-image"/></svg>画廊展柜</button>
+    <button type="button" data-view="table"><svg class="ic"><use href="#i-file"/></svg>紧凑台账</button>
+  </div>
+</div>
+
+<!-- 统计排在 Tab 条与筛选之后（管理参考信息） -->
+<section class="statsbar" id="statsbar"></section>
 
 <section id="needPhotos" hidden style="margin-bottom:16px"></section>
 
 <div id="listContainer" class="view-mode-cards">
-  <!-- 画廊展柜视图：曜石黑底托大图卡片 -->
+  <!-- 画廊展柜视图：白卡瀑布流 -->
   <div id="cards" class="cards"></div>
 
   <!-- 紧凑台账视图：带微缩图的高密度数据表 -->
@@ -130,16 +140,16 @@ function restoreFilters(){
   });
 }
 renderHistory();
-// restoreFilters() 延后到字典/库位下拉选项填充完成后执行（见文件末尾 Promise.all）
 $('#resetFilter').onclick = () => {
   FILTER_IDS.forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
   localStorage.removeItem(FILTER_KEY);
+  markCat();
   search(0);
 };
 
-// 视图切换逻辑（默认桌面端也优先展示画廊，且记住用户选择）
+// 视图切换逻辑（记住用户选择）
 const listContainer = $('#listContainer');
-const savedView = localStorage.getItem('qm_items_view') || (window.innerWidth >= 960 ? 'cards' : 'cards');
+const savedView = localStorage.getItem('qm_items_view') || 'cards';
 function setViewMode(mode){
   listContainer.className = 'view-mode-' + mode;
   localStorage.setItem('qm_items_view', mode);
@@ -151,6 +161,34 @@ setViewMode(savedView);
 document.querySelectorAll('#viewSwitch button').forEach(b => {
   b.onclick = () => setViewMode(b.dataset.view);
 });
+
+// —— 国博式分类 Tab：全部 + 品类字典，点击即筛选 ——
+const fCategory = document.createElement('select');
+fCategory.id = 'fCategory'; fCategory.className = 'input'; fCategory.hidden = true;
+fCategory.innerHTML = '<option value="">全部品类</option>';
+$('#listContainer').before(fCategory);
+function markCat(){
+  document.querySelectorAll('#catTabs .cat-tab').forEach(t =>
+    t.classList.toggle('active', (t.dataset.cat || '') === (fCategory.value || '')));
+}
+async function buildCatTabs(){
+  const r = await fetch('/api/dict/category');
+  if(r.status === 401) return location = '/login';
+  const list = await r.json();
+  const more = document.getElementById('dimsToggle');
+  for(const d of list){
+    const b = document.createElement('button');
+    b.className = 'cat-tab'; b.dataset.cat = d.name; b.textContent = d.name;
+    b.onclick = () => { fCategory.value = d.name; markCat(); search(0); };
+    $('#catTabs').insertBefore(b, more);
+  }
+  fCategory.querySelector('option').after(...list.map(d => {
+    const op = document.createElement('option');
+    op.value = d.name; op.textContent = d.name;
+    return op;
+  }));
+  markCat();
+}
 
 async function j(url, opt){
   const r = await fetch(url, opt);
@@ -212,7 +250,7 @@ async function fillLocs(sel){
 function renderCards(items){
   const box = $('#cards');
   box.innerHTML = '';
-  if(!items.length){ box.innerHTML = '<div class="empty" style="grid-column:1/-1">没有找到符合筛选条件的藏品</div>'; return; }
+  if(!items.length){ box.innerHTML = '<div class="empty" style="column-span:all">没有找到符合筛选条件的藏品</div>'; return; }
   for(const it of items){
     const card = document.createElement('div');
     card.className = 'item-card';
@@ -232,7 +270,6 @@ function renderCards(items){
         ${thumb}
         <div class="stage-badges">
           ${chipHTML(it.status)}
-          ${gradeChip}
         </div>
       </div>
       <div class="body">
@@ -295,7 +332,7 @@ async function search(p){
   if(p === 0 || p === undefined){ rememberQuery($('#q').value); saveFilters(); }
   const params = new URLSearchParams();
   if($('#q').value) params.set('q', $('#q').value);
-  if($('#fCategory').value) params.set('category', $('#fCategory').value);
+  if(fCategory.value) params.set('category', fCategory.value);
   if($('#fSeries').value) params.set('series', $('#fSeries').value);
   if($('#fStatus').value) params.set('status', $('#fStatus').value);
   if($('#yFrom').value) params.set('year_from', $('#yFrom').value);
@@ -309,20 +346,33 @@ async function search(p){
   const d = await j('/api/items?' + params);
   $('#total').textContent = `共检索到 ${d.total} 件藏品`;
   lastData = d;
+  markCat();
   render();
 }
 $('#go').onclick = () => search(0);
 $('#q').onkeydown = e => { if(e.key==='Enter') search(0); };
-['#fCategory','#fSeries','#fStatus','#fLevel','#fLocation','#fsort'].forEach(sel => {
+['#fSeries','#fStatus','#fLevel','#fLocation','#fsort'].forEach(sel => {
   $(sel).onchange = () => search(0);
 });
+
+// 页头放大镜：展开 / 收起搜索行
+$('#searchToggle').onclick = () => {
+  const p = $('#searchPanel');
+  p.hidden = !p.hidden;
+  if(!p.hidden) $('#q').focus();
+};
+// Tab 条右端 ≡：展开 / 收起维度筛选
+$('#dimsToggle').onclick = () => {
+  const p = $('#dimsPanel');
+  p.hidden = !p.hidden;
+};
 
 {% if user and user.role == 'admin' %}
 $('#exportBtn').onclick = e => {
   e.preventDefault();
   const p = new URLSearchParams();
   if($('#q').value) p.set('q', $('#q').value);
-  if($('#fCategory').value) p.set('category', $('#fCategory').value);
+  if(fCategory.value) p.set('category', fCategory.value);
   if($('#fSeries').value) p.set('series', $('#fSeries').value);
   if($('#fStatus').value) p.set('status', $('#fStatus').value);
   if($('#yFrom').value) p.set('year_from', $('#yFrom').value);
@@ -350,33 +400,19 @@ $('#importFile').onchange = async e => {
 };
 {% endif %}
 
-Promise.all([fill($('#fCategory'),'category'), fill($('#fSeries'),'series'),
+Promise.all([buildCatTabs(), fill($('#fSeries'),'series'),
              fill($('#fLevel'),'item_level'), fillLocs($('#fLocation'))])
   .then(() => {
     restoreFilters();   // 选项已就绪，再恢复上次筛选条件
     // 平面格式图点击柜子 → ?location_id= 直达该柜藏品（URL 参数优先级最高）
     const qs = new URLSearchParams(location.search);
     if(qs.get('location_id')) $('#fLocation').value = qs.get('location_id');
-    if(qs.get('q')) $('#q').value = qs.get('q');
+    if(qs.get('q')){ $('#q').value = qs.get('q'); $('#searchPanel').hidden = false; }
     if(qs.get('__draft')) $('#fStatus').value = 'draft';
     if(qs.get('__loc') === 'none') $('#fLocation').value = 'none';
+    if($('#fStatus').value || $('#fLocation').value || $('#fSeries').value || $('#fLevel').value) $('#dimsPanel').hidden = false;
+    markCat();
     search(0); loadStats();
   });
-
-// 手机端：维度筛选默认收起，点「筛选」展开
-(function(){
-  const btn = document.getElementById('dimsToggle'),
-        dims = document.getElementById('dims');
-  if(!btn || !dims) return;
-  if(window.matchMedia('(max-width: 640px)').matches){
-    btn.style.display = '';
-    dims.style.display = 'none';
-    btn.onclick = () => {
-      const open = dims.style.display === 'none';
-      dims.style.display = open ? 'flex' : 'none';
-      btn.textContent = open ? '筛选 ▴' : '筛选 ▾';
-    };
-  }
-})();
 </script>
 {% endblock %}

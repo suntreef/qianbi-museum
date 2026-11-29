@@ -1,59 +1,62 @@
 {% extends "base.html" %}
 {% block content %}
-<!-- 顶部：博物馆暗金数字展厅（影像主舞台 + 典藏铭牌） -->
-<section class="vault-showcase">
-  <div class="vault-gallery">
-    <div class="vault-main-stage" id="mainStage" onclick="openCurrentLightbox()">
-      <img id="stageImg" src="" alt="藏品主图" hidden>
-      <div id="stageEmpty" class="stage-empty">
-        <svg class="ic"><use href="#i-coins"/></svg>
-        <small>暂无藏品影像，请在下方上传</small>
-      </div>
-      <span class="zoom-hint"><svg class="ic"><use href="#i-search"/></svg>点击放大鉴赏细节</span>
-    </div>
-    <div class="vault-thumbs" id="photoRow"></div>
-    <div class="vault-shotrow">
-      <select id="shotType" class="input">
-        <option value="front">正面</option><option value="back">背面</option>
-        <option value="edge">边齿</option><option value="detail">局部</option>
-        <option value="label">标签</option><option value="holder">评级盒</option>
-      </select>
-      <label class="btn gold sm" style="flex:1;cursor:pointer">
-        <svg class="ic"><use href="#i-camera"/></svg>补拍 / 追加高清影像
-        <input type="file" accept="image/*" capture="environment" hidden id="photoInput">
-      </label>
-    </div>
+<!-- 顶部：国博语音页式枣红头（编号 / 题名 / 著录摘要 / 操作） -->
+<section class="nmc-hero">
+  <div class="hero-eyebrow">
+    <span id="plaqueCode">LOADING…</span>
+    <span id="plaqueStatus"></span>
+    <span id="plaqueGrade"></span>
+  </div>
+  <h1 id="title">藏品档案</h1>
+  <div class="hero-meta" id="meta"></div>
+
+  <div class="hero-specs" id="plaqueSpecs">
+    <div class="spec-item"><div class="k">品类 / 系列</div><div class="v" id="spCat">—</div></div>
+    <div class="spec-item"><div class="k">朝代 / 纪年</div><div class="v" id="spEra">—</div></div>
+    <div class="spec-item"><div class="k">发行机构 / 券种</div><div class="v" id="spBank">—</div></div>
+    <div class="spec-item"><div class="k">面值 / 版别</div><div class="v" id="spDenom">—</div></div>
+    <div class="spec-item"><div class="k">评级证书号</div><div class="v mono" id="spCert">—</div></div>
+    <div class="spec-item"><div class="k">冠字号 / 目录号</div><div class="v mono" id="spSerial">—</div></div>
   </div>
 
-  <div class="vault-plaque">
-    <div class="eyebrow">
-      <span id="plaqueCode">LOADING…</span>
-      <span id="plaqueStatus"></span>
-      <span id="plaqueGrade"></span>
-    </div>
-    <h1 id="title">藏品档案</h1>
-    <div class="hint" id="meta"></div>
-
-    <div class="vault-specs" id="plaqueSpecs">
-      <div class="vault-spec-item"><div class="k">品类 / 系列</div><div class="v" id="spCat">—</div></div>
-      <div class="vault-spec-item"><div class="k">朝代 / 纪年</div><div class="v" id="spEra">—</div></div>
-      <div class="vault-spec-item"><div class="k">发行机构 / 券种</div><div class="v" id="spBank">—</div></div>
-      <div class="vault-spec-item"><div class="k">面值 / 版别</div><div class="v" id="spDenom">—</div></div>
-      <div class="vault-spec-item"><div class="k">评级证书号</div><div class="v mono" id="spCert">—</div></div>
-      <div class="vault-spec-item"><div class="k">冠字号 / 目录号</div><div class="v mono" id="spSerial">—</div></div>
-    </div>
-
-    <div class="vault-actions">
-      <button class="btn gold" onclick="document.getElementById('save').click()"><svg class="ic"><use href="#i-save"/></svg>保存档案修改</button>
-      <a class="btn dark sm" id="printLink" href="/items/{{ item_id }}/print" target="_blank"><svg class="ic"><use href="#i-printer"/></svg>打印档案卡</a>
-      <a class="btn dark sm" href="/items/{{ item_id }}/tag" target="_blank"><svg class="ic"><use href="#i-tag"/></svg>打印展签</a>
-      <a class="btn dark sm" id="pubLink" href="#" target="_blank" hidden><svg class="ic"><use href="#i-globe"/></svg>公开导览页</a>
-      <a class="btn dark sm" href="/items">← 返回列表</a>
-    </div>
+  <div class="hero-actions">
+    <button class="btn gold" onclick="document.getElementById('save').click()"><svg class="ic"><use href="#i-save"/></svg>保存档案修改</button>
+    <a class="btn dark sm" id="printLink" href="/items/{{ item_id }}/print" target="_blank"><svg class="ic"><use href="#i-printer"/></svg>打印档案卡</a>
+    <a class="btn dark sm" href="/items/{{ item_id }}/tag" target="_blank"><svg class="ic"><use href="#i-tag"/></svg>打印展签</a>
+    <a class="btn dark sm" id="pubLink" href="#" target="_blank" hidden><svg class="ic"><use href="#i-globe"/></svg>公开导览页</a>
+    <a class="btn dark sm" href="/items">← 返回列表</a>
   </div>
 </section>
 
-<!-- 下方：双栏极简管理工作台 -->
+<!-- 白色内容板上叠：影像舞台 + 管理工作台 -->
+<div class="sheet-overlap">
+  <div class="card">
+    <div class="card-head"><span><svg class="ic"><use href="#i-image"/></svg>高清影像</span></div>
+    <div class="vault-gallery">
+      <div class="vault-main-stage" id="mainStage" onclick="openCurrentLightbox()">
+        <img id="stageImg" src="" alt="藏品主图" hidden>
+        <div id="stageEmpty" class="stage-empty">
+          <svg class="ic"><use href="#i-coins"/></svg>
+          <small>暂无藏品影像，请在下方上传</small>
+        </div>
+        <span class="zoom-hint"><svg class="ic"><use href="#i-search"/></svg>点击放大鉴赏细节</span>
+      </div>
+      <div class="vault-thumbs" id="photoRow"></div>
+      <div class="vault-shotrow">
+        <select id="shotType" class="input">
+          <option value="front">正面</option><option value="back">背面</option>
+          <option value="edge">边齿</option><option value="detail">局部</option>
+          <option value="label">标签</option><option value="holder">评级盒</option>
+        </select>
+        <label class="btn gold sm" style="flex:1;cursor:pointer">
+          <svg class="ic"><use href="#i-camera"/></svg>补拍 / 追加高清影像
+          <input type="file" accept="image/*" capture="environment" hidden id="photoInput">
+        </label>
+      </div>
+    </div>
+  </div>
+
+<!-- 双栏管理工作台 -->
 <div class="detail-workspace">
   <!-- 左栏：核心著录字段表单 -->
   <div>
@@ -189,6 +192,7 @@
     {% endif %}
   </div>
 </div>
+</div><!-- /sheet-overlap -->
 
 <div id="lightbox" hidden onclick="this.hidden=true">
   <img id="lbImg" alt="">

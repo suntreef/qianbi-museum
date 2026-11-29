@@ -2,16 +2,21 @@
 {% block content %}
 <div class="page-head">
   <div class="page-head-left">
-    <h2>馆藏工作台</h2>
-    <div class="sub">今日概览 · 待办聚合 · 快捷入口，一屏掌握全馆状态</div>
+    <h2>首页</h2>
+    <div class="sub">今日概览 · 待办聚合 · 快捷入口</div>
   </div>
   <div class="page-actions">
-    <a class="btn primary" href="/capture"><svg class="ic"><use href="#i-camera"/></svg>开始采集</a>
-    <a class="btn ghost" href="/items"><svg class="ic"><use href="#i-landmark"/></svg>浏览藏品</a>
+    <a class="head-search" href="/items" aria-label="搜索藏品"><svg class="ic"><use href="#i-search"/></svg></a>
   </div>
 </div>
 
-<!-- 核心指标 -->
+<!-- 国博式首页横幅（深色底 + 宋体馆名 + 铜钱暗纹） -->
+<div class="home-banner">
+  <div class="bn-eyebrow">DIGITAL COLLECTION · 典藏数字化</div>
+  <h3>{{ site.name }}</h3>
+  <p>拍照识别自动建档 · 系列收藏进度 · 扫码语音导览，一屏掌握全馆状态</p>
+</div>
+
 <section class="statsbar" id="kpi"></section>
 
 <div class="dash-grid">
@@ -184,7 +189,6 @@ load();
 (async () => {
   const esc2 = s => String(s ?? '').replace(/[&<>"']/g,
     c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const ADMIN = document.body.dataset.admin === '1';
   try {
     const st = await (await fetch('/api/stats')).json();
     const draw = (obj, el) => {

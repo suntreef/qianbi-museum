@@ -92,6 +92,15 @@ def items_page(request: Request):
     return templates.TemplateResponse(request, "items.html", _ctx(request))
 
 
+@router.get("/my")
+def my_page(request: Request):
+    """我的：个人中心 + 馆藏管理/系统入口聚合（对应底部 Tab「我的」）。"""
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", 303)
+    return templates.TemplateResponse(request, "my.html", _ctx(request))
+
+
 @router.get("/items/{item_id}")
 def item_detail_page(item_id: int, request: Request):
     if not _authed(request):

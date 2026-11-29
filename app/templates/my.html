@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head-left">
+    <h2>我的</h2>
+    <div class="sub">个人账号与馆藏管理入口</div>
+  </div>
+</div>
+
+<div class="me-card">
+  <span class="me-avatar">{{ (user.username[0] | upper) }}</span>
+  <div class="me-info">
+    <b>{{ user.username }}</b>
+    <small>{{ {'admin':'管理员 · 全部权限','staff':'录入员 · 拍照录入','viewer':'访客 · 仅浏览'}[user.role] }}
+      · {{ site.name }}</small>
+  </div>
+  <span class="me-ver">v{{ version }}</span>
+</div>
+
+{% set is_admin = user.role == 'admin' %}
+{% set is_staff = user.role in ('admin', 'staff') %}
+
+<div class="menu-card">
+  <div class="menu-grp">馆藏</div>
+  <a class="menu-row" href="/items">
+    <span class="m-ico"><svg class="ic"><use href="#i-coins"/></svg></span>
+    <span class="m-body"><b>藏品总库</b><small>多维检索 · 台账 · 导出</small></span>
+    <svg class="ic m-arrow"><use href="#i-chev"/></svg>
+  </a>
+  {% if is_admin %}
+  <a class="menu-row" href="/locations">
+    <span class="m-ico"><svg class="ic"><use href="#i-map"/></svg></span>
+    <span class="m-body"><b>库位平面图</b><small>展柜编号与摆放</small></span>
+    <svg class="ic m-arrow"><use href="#i-chev"/></svg>
+  </a>
+  {% endif %}
+  <a class="menu-row" href="/wishlist">
+    <span class="m-ico"><svg class="ic"><use href="#i-inbox"/></svg></span>
+    <span class="m-body"><b>征集愿望清单</b><small>想征集的藏品与预算</small></span>
+    <svg class="ic m-arrow"><use href="#i-chev"/></svg>
+  </a>
+  <a class="menu-row" href="/pub">
+    <span class="m-ico"><svg class="ic"><use href="#i-globe"/></svg></span>
+    <span class="m-body"><b>精选展厅</b><small>观众扫码视角预览</small></span>
+    <svg class="ic m-arrow"><use href="#i-chev"/></svg>
+  </a>
+</div>
+
+{% if is_staff %}
+<div class="menu-card">
+  <div class="menu-grp">作业</div>
+  <a class="menu-row" href="/batch">
+    <span class="m-ico"><svg class="ic"><use href="#i-zap"/></svg></span>
+    <span class="m-body"><b>批量识别</b><small>存量照片后台慢识别</small></span>
+    <svg class="ic m-arrow"><use href="#i-chev"/></svg>
+  </a>
+  {% if is_admin %}
+  <a class="menu-row" href="/checkup">
+    <span class="m-ico"><svg class="ic"><use href="#i-activity"/></svg></span>
+    <span class="m-body"><b>档案体检</b><small>数据质量报告</small></span>
+    <svg class="ic m-arrow"><use href="#i-chev"/></svg>
+  </a>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if is_admin %}
+<div class="menu-card">
+  <div class="menu-grp">系统</div>
+  <a class="menu-row" href="/dict">
+    <span class="m-ico"><svg class="ic"><use href="#i-book"/></svg></span>
+    <span class="m-body"><b>字典管理</b><small>机构 / 系列 / 评级公司等选项</small></span>
+    <svg class="ic m-arrow"><use href="#i-chev"/></svg>
+  </a>
+  <a class="menu-row" href="/logs">
+    <span class="m-ico"><svg class="ic"><use href="#i-file"/></svg></span>
+    <span class="m-body"><b>操作日志</b><small>最近 200 条全程留痕</small></span>
+    <svg class="ic m-arrow"><use href="#i-chev"/></svg>
+  </a>
+  <a class="menu-row" href="/users">
+    <span class="m-ico"><svg class="ic"><use href="#i-users"/></svg></span>
+    <span class="m-body"><b>用户管理</b><small>员工账号与权限</small></span>
+    <svg class="ic m-arrow"><use href="#i-chev"/></svg>
+  </a>
+  <a class="menu-row" href="/settings">
+    <span class="m-ico"><svg class="ic"><use href="#i-settings"/></svg></span>
+    <span class="m-body"><b>站点设置</b><small>馆名与 LOGO</small></span>
+    <svg class="ic m-arrow"><use href="#i-chev"/></svg>
+  </a>
+</div>
+
+<div class="menu-card">
+  <div class="menu-grp">数据</div>
+  <a class="menu-row" href="/api/export/all" download>
+    <span class="m-ico"><svg class="ic"><use href="#i-down"/></svg></span>
+    <span class="m-body"><b>导出全库 ZIP</b><small>档案 + 影像打包带走</small></span>
+    <svg class="ic m-arrow"><use href="#i-chev"/></svg>
+  </a>
+  <a class="menu-row" href="/api/backup/db" download>
+    <span class="m-ico"><svg class="ic"><use href="#i-database"/></svg></span>
+    <span class="m-body"><b>下载数据库备份</b><small>SQLite 当前快照</small></span>
+    <svg class="ic m-arrow"><use href="#i-chev"/></svg>
+  </a>
+</div>
+{% endif %}
+
+<div class="menu-card">
+  <a class="menu-row out" href="#" id="logoutBtn">
+    <svg class="ic" style="width:16px;height:16px"><use href="#i-out"/></svg>退出登录</a>
+</div>
+
+<script>
+document.getElementById('logoutBtn').onclick = e => {
+  e.preventDefault();
+  if(!confirm('退出登录？')) return;
+  fetch('/api/logout', {method:'POST'}).finally(() => location = '/login');
+};
+</script>
+{% endblock %}
