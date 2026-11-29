@@ -7,42 +7,53 @@
 <link rel="icon" type="image/png" href="/icon-192.png">
 <style>
   :root{
-    --gold:#c8a562; --gold-soft:rgba(200,165,98,.12); --gold-line:rgba(200,165,98,.28);
-    --ink:#f0eee6; --muted:#9b988d; --panel:#1a1e1c; --line:rgba(200,165,98,.16);
+    --brand:#8e1f2e; --brand-deep:#621321;
+    --gold:#c3a26b; --gold-line:rgba(195,162,107,.35);
+    --ink:#26211b; --muted:#8d8578; --line:#e8e2d6;
+    --paper:#f4f1ec;
   }
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%}
+  [hidden]{display:none!important}
   body{margin:0;min-height:100vh;color:var(--ink);
     font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
     font-size:15px;line-height:1.65;
-    background:radial-gradient(ellipse 90% 45% at 50% 0%,#24282c 0%,#141618 55%,#0e0f11 100%);
+    background:var(--paper);
     -webkit-font-smoothing:antialiased;padding-bottom:env(safe-area-inset-bottom)}
+  .serif{font-family:"Noto Serif SC","Source Han Serif SC","Songti SC","STZhongsong","SimSun",serif}
 
   header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:12px;
-    padding:12px 18px;background:rgba(17,19,21,.88);
-    -webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);
+    padding:12px 18px;background:rgba(98,19,33,.94);
+    -webkit-backdrop-filter:saturate(160%) blur(14px);backdrop-filter:saturate(160%) blur(14px);
     border-bottom:1px solid var(--gold-line)}
   .seal{width:38px;height:38px;border-radius:10px;flex-shrink:0;
-    background:linear-gradient(135deg,#a8443a,#8d3a31);border:1px solid var(--gold-line);
-    color:#f6ecd9;display:flex;align-items:center;justify-content:center;
-    font-family:"Noto Serif SC","SimSun",serif;font-weight:700;font-size:19px}
-  header .t{font-family:"Noto Serif SC","SimSun",serif;font-weight:700;font-size:17px;letter-spacing:2px;line-height:1.2}
-  header .t small{display:block;font-size:10px;color:var(--muted);letter-spacing:2.5px;font-weight:400;margin-top:2px}
+    background:rgba(255,255,255,.1);border:1px solid var(--gold-line);
+    color:#f2dfae;display:flex;align-items:center;justify-content:center;
+    font-family:"Noto Serif SC","SimSun",serif;font-weight:800;font-size:19px}
+  header .t{font-family:"Noto Serif SC","SimSun",serif;font-weight:800;font-size:17px;
+    letter-spacing:2px;line-height:1.2;color:#fff}
+  header .t small{display:block;font-size:10px;color:var(--gold);
+    letter-spacing:2.5px;font-weight:400;margin-top:2px}
 
-  main{max-width:680px;margin:0 auto;padding:24px 18px 56px}
-  h1{font-family:"Noto Serif SC","Source Han Serif SC","SimSun",serif;
-    font-size:26px;margin:0 0 4px;letter-spacing:.5px;color:#f6f3e8;line-height:1.3}
-  h1::after{content:"";display:block;width:46px;height:3px;
-    background:linear-gradient(90deg,var(--gold),transparent);border-radius:2px;margin-top:12px}
-  .views{color:var(--muted);font-size:12.5px;margin:12px 0 16px}
+  main{max-width:680px;margin:0 auto;padding:0 18px 56px}
+  .hero{background:linear-gradient(168deg,#93263a 0%,#7d1c2c 55%,#621321 100%);
+    margin:0 -18px;padding:30px 22px 28px;
+    box-shadow:0 6px 22px rgba(98,19,33,.24)}
+  h1{font-family:"Noto Serif SC","Source Han Serif SC","Songti SC","STZhongsong","SimSun",serif;
+    font-size:26px;margin:0;font-weight:800;letter-spacing:.5px;color:#fff;line-height:1.35}
+  .hero-bar{width:46px;height:3px;border-radius:2px;margin-top:14px;
+    background:linear-gradient(90deg,var(--gold),transparent)}
+  .views{color:rgba(255,255,255,.72);font-size:12.5px;margin-top:12px}
   .mono{font-family:"SF Mono",Consolas,monospace;font-variant-numeric:tabular-nums}
   .chip{display:inline-block;padding:5px 15px;border-radius:999px;
-    border:1px solid var(--gold);color:var(--gold);font-size:12.5px;
-    font-weight:600;margin:0 8px 10px 0;background:var(--gold-soft)}
+    border:1px solid var(--gold-line);color:#f2dfae;font-size:12.5px;
+    font-weight:600;margin:14px 8px 0 0;background:rgba(255,255,255,.08)}
 
-  .audio-card{background:var(--panel);border:1px solid var(--gold-line);
-    border-radius:16px;padding:16px;margin:18px 0;box-shadow:0 8px 24px rgba(0,0,0,.35)}
-  .audio-card .cap{font-size:12.5px;color:var(--gold);margin-bottom:10px;letter-spacing:1px}
+  .sheet{background:#fff;border:1px solid var(--line);border-radius:16px;
+    padding:16px;margin:18px 0;box-shadow:0 2px 10px rgba(38,33,27,.06)}
+  .audio-card .cap{font-size:12.5px;color:var(--brand);margin-bottom:10px;
+    letter-spacing:1px;font-weight:700;
+    font-family:"Noto Serif SC","SimSun",serif}
   .audio-card audio{width:100%;height:40px}
 
   .gallery{position:relative;margin:18px 0}
@@ -51,34 +62,37 @@
   .car-track::-webkit-scrollbar{display:none}
   .car-slide{flex:0 0 100%;scroll-snap-align:center;position:relative}
   .car-slide img{width:100%;aspect-ratio:4/3;object-fit:contain;cursor:zoom-in;display:block;
-    border:1px solid var(--gold-line);border-radius:16px;background:#101312;
-    box-shadow:0 10px 30px rgba(0,0,0,.5)}
+    border:1px solid var(--line);border-radius:16px;background:#fff;
+    box-shadow:0 4px 16px rgba(38,33,27,.1)}
   .car-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:2;
-    width:36px;height:36px;border-radius:50%;border:1px solid var(--gold-line);
-    background:rgba(16,19,17,.78);color:var(--gold);font-size:18px;cursor:pointer;
-    display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
+    width:36px;height:36px;border-radius:50%;border:1px solid var(--line);
+    background:rgba(255,255,255,.9);color:var(--brand);font-size:18px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center}
   .car-nav.prev{left:8px} .car-nav.next{right:8px}
   .car-nav[disabled]{opacity:.25;cursor:default}
   .car-dots{display:flex;justify-content:center;gap:7px;margin-top:12px}
   .car-dots button{width:7px;height:7px;padding:0;border:0;border-radius:50%;
-    background:#4a4d47;cursor:pointer;transition:all .2s}
-  .car-dots button.active{background:var(--gold);width:20px;border-radius:4px}
+    background:#d8d0c0;cursor:pointer;transition:all .2s}
+  .car-dots button.active{background:var(--brand);width:20px;border-radius:4px}
   .car-count{position:absolute;top:10px;right:12px;z-index:2;font-family:var(--mono);
-    font-size:11px;padding:3px 9px;border-radius:999px;color:var(--gold-light);
-    background:rgba(0,0,0,.6);border:1px solid var(--gold-line)}
+    font-size:11px;padding:3px 9px;border-radius:999px;color:var(--brand);
+    background:rgba(255,255,255,.92);border:1px solid var(--line)}
 
-  .info-card{background:var(--panel);border:1px solid var(--gold-line);
-    border-radius:16px;overflow:hidden;margin-top:18px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  .info-card{background:#fff;border:1px solid var(--line);
+    border-radius:16px;overflow:hidden;margin-top:18px;
+    box-shadow:0 2px 10px rgba(38,33,27,.06)}
   .info-card .card-cap{font-family:"Noto Serif SC","SimSun",serif;font-size:15px;
-    font-weight:700;padding:14px 18px;border-bottom:1px solid var(--line);color:var(--gold)}
+    font-weight:800;padding:14px 18px;border-bottom:1px solid var(--line);color:var(--ink)}
+  .info-card .card-cap::before{content:"";display:inline-block;width:4px;height:14px;
+    border-radius:2px;background:var(--brand);margin-right:10px;vertical-align:-2px}
   table{width:100%;border-collapse:collapse}
   td{padding:12px 18px;border-bottom:1px solid var(--line);font-size:14px;vertical-align:top}
   tr:last-child td{border-bottom:none}
   td:first-child{color:var(--muted);width:92px;font-size:12.5px;letter-spacing:.5px;white-space:nowrap}
-  td:last-child{color:var(--ink);word-break:break-word}
+  td:last-child{color:var(--ink);word-break:break-word;font-weight:500}
 
-  footer{text-align:center;color:#6f6d63;font-size:12px;padding:20px;letter-spacing:.5px;line-height:1.7}
-  #lightbox{position:fixed;inset:0;background:rgba(8,9,10,.96);display:flex;
+  footer{text-align:center;color:#a49c8e;font-size:12px;padding:22px;letter-spacing:.5px;line-height:1.7}
+  #lightbox{position:fixed;inset:0;background:rgba(18,14,10,.95);display:flex;
     align-items:center;justify-content:center;cursor:zoom-out;z-index:99;
     -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
   #lightbox img{max-width:96vw;max-height:94vh;border-radius:12px;transition:transform 120ms ease-out}
@@ -86,7 +100,8 @@
 
   @media(max-width:400px){
     h1{font-size:23px}
-    main{padding:20px 14px 48px}
+    main{padding:0 14px 48px}
+    .hero{margin:0 -14px;padding:26px 18px 24px}
     td{padding:11px 14px}
     td:first-child{width:80px}
   }
@@ -111,12 +126,13 @@ fetch('/api/pub/item/' + encodeURIComponent('{{ code }}')).then(r => {
 }).then(d => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g,
     c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  let html = `<h1>${esc(d.name)}</h1>`;
+  let html = `<div class="hero"><h1>${esc(d.name)}</h1><div class="hero-bar"></div>`;
   html += `<div class="views mono">馆内编号 ${esc(d.item_code)} · ${(d.pub_views||0)} 次浏览</div>`;
   if(d.level) html += `<span class="chip">${esc(d.level)}</span>`;
-  if(d.intro_audio) html += `<div class="audio-card">
-    <div class="cap">🎧 语音讲解 · 约 30 秒</div>
+  if(d.intro_audio) html += `</div><div class="sheet audio-card" style="margin-top:18px">
+    <div class="cap">语音讲解 · 约 30 秒</div>
     <audio controls src="${esc(d.intro_audio)}"></audio></div>`;
+  else html += `</div>`;
   const shotLabel = {front:'正面', back:'背面', edge:'边齿', detail:'局部',
                      label:'标签', holder:'评级盒'};
   const photos = d.photos || [];
@@ -133,7 +149,7 @@ fetch('/api/pub/item/' + encodeURIComponent('{{ code }}')).then(r => {
     </div>`;
   }
   if(d.intro_text) html += `<div class="info-card"><div class="card-cap">讲解简介</div>
-    <p style="margin:0;line-height:1.9;font-size:14px;color:#ddd8c9">${esc(d.intro_text)}</p></div>`;
+    <p style="margin:0;padding:0 18px 16px;line-height:1.9;font-size:14px;color:#4a443a">${esc(d.intro_text)}</p></div>`;
   const rows = FIELDS.filter(([f]) => d[f]).map(([f, label]) =>
     `<tr><td>${label}</td><td>${f === 'item_code' ? `<span class="mono">${esc(d[f])}</span>` : esc(d[f])}</td></tr>`).join('');
   if(rows) html += `<div class="info-card"><div class="card-cap">藏品档案</div><table>${rows}</table></div>`;

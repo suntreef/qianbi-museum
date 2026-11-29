@@ -4,50 +4,59 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>馆藏精选 · {{ site.name }}</title>
-<link rel="stylesheet" href="/static/app.css?v=0.10.1">
-<meta name="theme-color" content="#1a2422">
+<link rel="stylesheet" href="/static/app.css?v=0.12.0">
+<meta name="theme-color" content="#7d1c2c">
 <link rel="icon" type="image/png" href="/icon-192.png">
 <style>
-  body.pub { background: #0e1012; color: #eeeae0; }
+  body.pub { background: #f4f1ec; color: #26211b; }
   .pub-wrap { max-width: 1120px; margin: 0 auto; padding: 0 18px 64px; }
   .pub-hero { position: relative; overflow: hidden; border-radius: 0 0 26px 26px;
-    background: radial-gradient(ellipse 80% 90% at 50% 0%, #2a3330 0%, #121615 72%, #0e1012 100%);
-    border-bottom: 1px solid rgba(200,165,100,.24); padding: 40px 18px 34px; margin-bottom: 26px; }
+    background: linear-gradient(168deg, #93263a 0%, #7d1c2c 55%, #621321 100%);
+    padding: 40px 18px 34px; margin-bottom: 26px;
+    box-shadow: 0 6px 24px rgba(98, 19, 33, .22); }
   .pub-hero .inner { max-width: 1120px; margin: 0 auto; position: relative; z-index: 1; }
-  .pub-hero .eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: 3px; color: var(--gold); }
-  .pub-hero h1 { font-size: 30px; color: #f6f2e6; margin: 10px 0 6px; }
+  .pub-hero .eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: 3px;
+    color: #c3a26b; }
+  .pub-hero h1 { font-family: "Noto Serif SC", "Songti SC", "STZhongsong", "SimSun", serif;
+    font-weight: 800; letter-spacing: .5px;
+    font-size: 30px; color: #fff; margin: 10px 0 6px; }
   .pub-hero h1::after { content:""; display:block; width:52px; height:3px; margin-top:14px;
-    background: linear-gradient(90deg, var(--gold), transparent); border-radius:2px; }
-  .pub-hero p { color: #a9a59a; font-size: 13.5px; margin-top: 12px; max-width: 620px; }
+    background: linear-gradient(90deg, #c3a26b, transparent); border-radius:2px; }
+  .pub-hero p { color: rgba(255,255,255,.72); font-size: 13.5px; margin-top: 12px; max-width: 620px; }
   .pub-search { display:flex; gap:8px; margin-top:22px; max-width:460px; }
   .pub-search input { flex:1; min-width:0; height:44px; padding:0 14px; font-size:16px;
-    border:1px solid rgba(200,165,100,.3); border-radius:12px; background:rgba(255,255,255,.06);
-    color:#f2efe6; outline:none; }
-  .pub-search input::placeholder { color:#8b887e; }
+    border:1px solid rgba(255,255,255,.25); border-radius:12px; background:rgba(255,255,255,.1);
+    color:#fff; outline:none; }
+  .pub-search input::placeholder { color: rgba(255,255,255,.55); }
+  .pub-search input:focus { border-color:#c3a26b; }
   .pub-search button { min-height:44px; padding:0 20px; border:0; border-radius:12px;
-    background:linear-gradient(135deg,#d5b477,#b18d4d); color:#1a1c1a; font-weight:700;
+    background:#c3a26b; color:#3d2a10; font-weight:700;
     font-size:14px; cursor:pointer; }
+  .pub-search button:hover { background:#d0b17c; }
   .pub-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:16px; }
-  .pub-card { display:block; text-decoration:none; color:inherit; background:#191d1b;
-    border:1px solid rgba(200,165,100,.22); border-radius:16px; overflow:hidden;
-    transition: transform .2s var(--ease-ios), border-color .2s; }
-  .pub-card:hover { transform:translateY(-4px); border-color:var(--gold); }
-  .pub-card .stage { aspect-ratio:4/3; background:radial-gradient(circle at 50% 40%,#2b3531,#101312);
-    display:flex; align-items:center; justify-content:center; overflow:hidden; }
-  .pub-card .stage img { width:100%; height:100%; object-fit:contain; padding:10px;
-    filter:drop-shadow(0 8px 18px rgba(0,0,0,.6)); }
-  .pub-card .stage .ph { font-size:40px; color:rgba(200,165,100,.4); }
+  .pub-card { display:block; text-decoration:none; color:inherit; background:#fff;
+    border:1px solid #e8e2d6; border-radius:16px; overflow:hidden;
+    transition: transform .2s var(--ease-ios), box-shadow .2s; }
+  .pub-card:hover { transform:translateY(-4px); box-shadow:0 8px 24px rgba(38,33,27,.12); }
+  .pub-card .stage { aspect-ratio:4/3; background:#f4f1ec;
+    display:flex; align-items:center; justify-content:center; overflow:hidden;
+    border-bottom:1px solid #e8e2d6; }
+  .pub-card .stage img { width:100%; height:100%; object-fit:contain; padding:10px; }
+  .pub-card .stage .ph { color:#a49c8e; }
+  .pub-card .stage .ph svg { width:40px; height:40px; fill:none;
+    stroke:currentColor; stroke-width:1.5; }
   .pub-card .body { padding:13px 15px 15px; }
-  .pub-card h3 { font-size:15px; color:#f4f1e6; margin:0 0 4px; line-height:1.4;
+  .pub-card h3 { font-family:"Noto Serif SC", "Songti SC", "STZhongsong", "SimSun", serif;
+    font-weight:800; font-size:15.5px; color:#26211b; margin:0 0 4px; line-height:1.4;
     display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; }
-  .pub-card .code { font-family:var(--mono); font-size:11px; color:#938f84; }
+  .pub-card .code { font-family:var(--mono); font-size:11px; color:#8d8578; }
   .pub-card .tags { margin-top:9px; display:flex; gap:6px; flex-wrap:wrap; }
-  .pub-card .intro { margin-top:9px; font-size:12px; line-height:1.7; color:#b5b1a4;
+  .pub-card .intro { margin-top:9px; font-size:12px; line-height:1.7; color:#756e63;
     display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   .pub-tag { font-size:11px; padding:2px 9px; border-radius:999px;
-    border:1px solid rgba(200,165,100,.4); color:var(--gold); background:rgba(200,165,100,.08); }
-  .pub-empty { text-align:center; color:#8b887e; padding:64px 0; }
-  .pub-foot { text-align:center; color:#6f6d63; font-size:12px; padding:26px 0 0; }
+    border:1px solid #e2d3b4; color:#8a6a33; background:#f6efe2; }
+  .pub-empty { text-align:center; color:#8d8578; padding:64px 0; }
+  .pub-foot { text-align:center; color:#a49c8e; font-size:12px; padding:26px 0 0; }
   @media(max-width:640px){
     .pub-hero { padding:28px 16px 26px; border-radius:0 0 20px 20px; }
     .pub-hero h1 { font-size:24px; }
@@ -88,7 +97,7 @@ async function load(q){
   $('#grid').innerHTML = d.items.length ? d.items.map(x => `
     <a class="pub-card" href="/pub/item/${encodeURIComponent(x.item_code)}${T?'?t='+encodeURIComponent(T):''}">
       <div class="stage">${x.thumb ? `<img src="${x.thumb}" loading="lazy" decoding="async" alt="">`
-                                   : '<span class="ph">🪙</span>'}</div>
+                                   : '<span class="ph"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></svg></span>'}</div>
       <div class="body"><h3>${esc(x.name || '未命名藏品')}</h3>
         <div class="code">${esc(x.item_code||'')}</div>
         <div class="tags">

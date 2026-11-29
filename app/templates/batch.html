@@ -4,7 +4,7 @@
 NAS 后台限速慢慢识别（约 4~5 秒/张）。回来在这里看进度，
 完成后到「藏品 → 状态筛选：草稿」逐件核对入库。</p></div>
 <section class="filters addrow">
-  <label class="btn primary block" style="cursor:pointer">📷 选择照片上传（≤60张/次）
+  <label class="btn primary block" style="cursor:pointer"><svg class="ic"><use href="#i-up"/></svg>选择照片上传（≤60张/次）
     <input type="file" accept="image/*" multiple hidden id="fileInput">
   </label>
 </section>
@@ -16,7 +16,10 @@ NAS 后台限速慢慢识别（约 4~5 秒/张）。回来在这里看进度，
 
 <script>
 const $ = s => document.querySelector(s);
-const ST = {pending:'⏳排队', ok:'✅已识别', dup:'⚠️重复', fail:'❌失败'};
+const ST = {pending:'<span class="chip c-draft">排队</span>',
+  ok:'<span class="chip c-in_stock">已识别</span>',
+  dup:'<span class="chip c-reviewing">重复</span>',
+  fail:'<span class="chip c-lost">失败</span>'};
 const esc = s => String(s ?? '').replace(/[&<>"']/g,
   c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let currentJob = null, timer = null;
@@ -52,7 +55,7 @@ async function showDetail(id){
   if(!d) return;
   currentJob = id;
   $('#detailSummary').innerHTML = `任务 #${id} 明细
-    <label class="btn sm" style="cursor:pointer">➕ 追加照片（≤60张）
+    <label class="btn sm" style="cursor:pointer"><svg class="ic"><use href="#i-plus"/></svg>追加照片（≤60张）
       <input type="file" accept="image/*" multiple hidden id="appendInput"></label>
     <a class="btn sm" href="/items?__draft=1">去确认草稿</a>`;
   $('#items tbody').innerHTML = d.items.map(it =>

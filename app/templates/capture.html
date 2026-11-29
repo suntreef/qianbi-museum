@@ -7,7 +7,7 @@
 </div>
 <div id="draftPanel" class="draft-panel" hidden>
   <div class="draft-head">
-    <b>📝 待确认草稿 <span id="draftCount" class="badge">0</span></b>
+    <b><svg class="ic"><use href="#i-clipboard"/></svg>待确认草稿 <span id="draftCount" class="badge">0</span></b>
     <button class="mini" id="draftToggle">展开 / 收起</button>
   </div>
   <div id="draftList" class="draft-list"></div>
@@ -16,10 +16,10 @@
 <div id="queue"></div>
 
 <nav class="fab-bar">
-  <label class="btn-hero primary">📷 拍标签录入
+  <label class="btn-hero primary"><svg class="ic"><use href="#i-camera"/></svg>拍标签录入
     <input type="file" accept="image/*" capture="environment" multiple hidden id="labelInput">
   </label>
-  <button class="btn-hero" id="manualBtn">✍️ 手动录入</button>
+  <button class="btn-hero" id="manualBtn"><svg class="ic"><use href="#i-file"/></svg>手动录入</button>
 </nav>
 
 <template id="cardTpl">
@@ -53,11 +53,11 @@
       <label class="field full"><span>备注</span><input class="input" data-field="notes"></label>
     </div>
     <div class="photos">
-      <label class="shotbtn">📷 正面
+      <label class="shotbtn"><svg class="ic"><use href="#i-camera"/></svg>正面
         <input class="front-inp" type="file" accept="image/*" capture="environment" hidden>
         <img class="front-img" hidden alt="">
       </label>
-      <label class="shotbtn">📷 背面
+      <label class="shotbtn"><svg class="ic"><use href="#i-camera"/></svg>背面
         <input class="back-inp" type="file" accept="image/*" capture="environment" hidden>
         <img class="back-img" hidden alt="">
       </label>
@@ -65,8 +65,8 @@
     <div class="warn" data-warn="front" hidden></div>
     <div class="warn" data-warn="back" hidden></div>
     <div class="btns">
-      <button class="btn primary confirm">✅ 确认入库</button>
-      <button class="btn skip">⏭ 跳过</button>
+      <button class="btn primary confirm"><svg class="ic"><use href="#i-check"/></svg>确认入库</button>
+      <button class="btn skip">跳过</button>
     </div>
   </div>
 </template>
@@ -95,7 +95,7 @@ const DICT_FIELDS = {category:'category', series:'series', dynasty:'dynasty',
   bank:'bank', note_type:'note_type', printer:'printer', doc_type:'doc_type',
   grade_co:'grade_co'};
 const FIXED = {grade_scale:['70制','85制','描述'], source:['购入','捐赠','代管','交换','其他']};
-const BADGE = {qr_cert:'✅ 二维码证书', qr_url:'🔗 二维码编号', ocr_label:'🔍 标签OCR', none:'⏳ 未识别'};
+const BADGE = {qr_cert:'二维码证书', qr_url:'二维码编号', ocr_label:'标签OCR', none:'未识别'};
 const dictCache = {};
 
 async function loadDict(t){
@@ -132,7 +132,7 @@ async function handleLabelFiles(files){
     if(d.dupe){
       dup++;
       feedback(false);
-      toast(`⚠️ 重复：编号 ${d.cert_no} 已入库（${d.existing.item_code||''} ${d.existing.name||''}）`, false);
+      toast(`重复：编号 ${d.cert_no} 已入库（${d.existing.item_code||''} ${d.existing.name||''}）`, false);
       continue;
     }
     // 低质量识别（只有公司 logo 面等信息少的一面）→ 归并为上一件的补充照片
@@ -205,7 +205,7 @@ async function addCard(id, f, meta){
     imgEl.src = URL.createObjectURL(inp.files[0]); imgEl.hidden = false;
     const d = await upload(inp.files[0], `/api/items/${id}/photos`, {shot_type: type});
     if(d && d.ok && d.similar && d.similar.length){
-      warnEl.textContent = '⚠️ 疑似已入库：' +
+      warnEl.textContent = '疑似已入库：' +
         d.similar.map(s => `${s.item_code||s.item_id} ${s.name||''}`.trim()).join('；');
       warnEl.hidden = false;
     }
@@ -228,7 +228,7 @@ async function confirmCard(card, id){
   const btn = card.querySelector('.confirm');
   if(btn.dataset.busy) return;
   btn.dataset.busy = '1';
-  btn.textContent = '⏳ 入库中…';
+  btn.innerHTML = '入库中…';
   const fields = {};
   card.querySelectorAll('select[name]').forEach(el=>{ if(el.value) fields[el.name]=el.value; });
   card.querySelectorAll('input[data-field]').forEach(el=>{
@@ -241,9 +241,10 @@ async function confirmCard(card, id){
   if(r.status===401) return location='/login';
   const d = await r.json();
   delete btn.dataset.busy;
-  btn.textContent = '✅ 确认入库';
-  if(d.ok){ feedback(true); card.remove(); toast('✅ 已入库 ' + d.item_code); }
-  else { feedback(false); btn.textContent = '✅ 确认入库';
+  const confirmHTML = '<svg class="ic"><use href="#i-check"/></svg>确认入库';
+  btn.innerHTML = confirmHTML;
+  if(d.ok){ feedback(true); card.remove(); toast('已入库 ' + d.item_code); }
+  else { feedback(false); btn.innerHTML = confirmHTML;
          toast('保存失败：' + (d.detail || d.error || ''), false); }
 }
 
@@ -258,7 +259,7 @@ async function loadDrafts(){
   $('#draftCount').textContent = d.count;
   $('#draftList').innerHTML = d.items.map(x => `
     <a class="draft-row" href="/items/${x.id}">
-      <span class="draft-ico">🪙</span>
+      <span class="draft-ico"><svg class="ic"><use href="#i-coins"/></svg></span>
       <span class="draft-body"><b>${esc(x.name || x.cert_no || ('草稿 #'+x.id))}</b>
         <small>${esc(x.cert_no||'')} ${x.grade_raw? '· '+esc(x.grade_raw):''} · ${esc(x.created_at||'')}</small></span>
       <span class="draft-arrow">核对 →</span></a>`).join('');

@@ -7,11 +7,11 @@
   </div>
   {% if user and user.role == 'admin' %}
   <div class="page-actions">
-    <a class="btn ghost sm" href="#" id="exportBtn">⬇️ 导出筛选台账</a>
-    <a class="btn ghost sm" href="/api/export/register" download>📋 总登记账</a>
-    <a class="btn ghost sm" href="#" id="importBtn">⬆️ 导入 Excel</a>
+    <a class="btn ghost sm" href="#" id="exportBtn"><svg class="ic"><use href="#i-down"/></svg>导出筛选台账</a>
+    <a class="btn ghost sm" href="/api/export/register" download><svg class="ic"><use href="#i-book"/></svg>总登记账</a>
+    <a class="btn ghost sm" href="#" id="importBtn"><svg class="ic"><use href="#i-up"/></svg>导入 Excel</a>
     <input type="file" id="importFile" accept=".xlsx" hidden>
-    <a class="btn dark sm" href="/api/backup/db" download>💾 备份数据库</a>
+    <a class="btn ghost sm" href="/api/backup/db" download><svg class="ic"><use href="#i-database"/></svg>备份数据库</a>
   </div>
   {% endif %}
 </div>
@@ -21,7 +21,7 @@
 <section class="filter-panel" id="filterPanel">
   <div class="filters">
     <input class="input grow" id="q" list="searchHistory" autocomplete="off"
-           placeholder="🔍 搜索名称 / 发行机构 / 馆内编号 / 冠字号 / 备注…">
+           placeholder="搜索名称 / 发行机构 / 馆内编号 / 冠字号 / 备注…">
     <datalist id="searchHistory"></datalist>
     <button class="btn primary" id="go">查询</button>
     <button class="btn sm" id="dimsToggle" style="display:none">筛选 ▾</button>
@@ -55,11 +55,11 @@
     <div class="hint">
       <strong id="total" style="color:var(--ink)">加载中…</strong>
       <span style="margin:0 8px;opacity:.3">|</span>
-      <a href="#" id="needPhotosLink">📸 待补拍清单</a>
+      <a href="#" id="needPhotosLink">待补拍清单</a>
     </div>
     <div class="view-switch" id="viewSwitch">
-      <button type="button" data-view="cards">🏛 画廊展柜</button>
-      <button type="button" data-view="table">📑 紧凑台账</button>
+      <button type="button" data-view="cards"><svg class="ic"><use href="#i-image"/></svg>画廊展柜</button>
+      <button type="button" data-view="table"><svg class="ic"><use href="#i-file"/></svg>紧凑台账</button>
     </div>
   </div>
 </section>
@@ -176,7 +176,7 @@ async function loadStats(){
     return `<div class="stat-card ${cls||''}"><div class="v">${v}</div><div class="k">${k}</div></div>`;
   }
   const sec = $('#needPhotos'); sec.hidden = true; sec.dataset.loaded = '';
-  $('#needPhotosLink').textContent = `📸 待补拍清单（${np.count}）`;
+  $('#needPhotosLink').textContent = `待补拍清单（${np.count}）`;
   $('#needPhotosLink').onclick = (e) => {
     e.preventDefault();
     sec.hidden = !sec.hidden;
@@ -219,7 +219,7 @@ function renderCards(items){
     card.onclick = () => location = '/items/' + it.id;
     const thumb = it.thumb
       ? `<img class="thumb" src="${it.thumb}" loading="lazy" decoding="async" alt="">`
-      : `<div class="thumb-empty">🪙<small>暂无影像</small></div>`;
+      : `<div class="thumb-empty"><svg class="ic"><use href="#i-coins"/></svg><small>暂无影像</small></div>`;
     const gradeChip = it.grade_co
       ? `<span class="chip c-grade">${esc(it.grade_co + (it.grade_raw ? ' ' + it.grade_raw : ''))}</span>` : '<span></span>';
     const levelChip = it.level ? `<span class="chip c-level">${esc(it.level)}</span>` : '';
@@ -260,7 +260,7 @@ function renderTable(items){
     tr.onclick = () => location = '/items/' + it.id;
     const miniImg = it.thumb
       ? `<img class="tbl-thumb" src="${it.thumb}" loading="lazy" decoding="async" alt="">`
-      : `<div class="tbl-thumb-empty">🪙</div>`;
+      : `<div class="tbl-thumb-empty"><svg class="ic"><use href="#i-coins"/></svg></div>`;
     const catSeries = [it.category, it.series].filter(Boolean).join(' / ');
     const gradeStr = (it.grade_co||'') + (it.grade_raw ? ' ' + it.grade_raw : '');
     tr.innerHTML = `

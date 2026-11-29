@@ -8,13 +8,13 @@
 
 <!-- 场馆平面格式图 -->
 <div class="card">
-  <div class="card-head"><span>🏛️ 场馆平面格式图</span>
+  <div class="card-head"><span><svg class="ic"><use href="#i-map"/></svg>场馆平面格式图</span>
     <span class="hint" id="mapHint"></span></div>
   <div class="map-scroll">
     <div id="mapGrid" class="map-grid edit" style="grid-template-columns:repeat(8,1fr);min-width:640px"></div>
   </div>
   <div class="filters" style="margin-top:10px">
-    <button class="btn sm" id="layoutBtn">🔒 调整位置</button>
+    <button class="btn sm" id="layoutBtn">调整位置</button>
     <span class="hint" id="editHint">点击柜子下钻；点「调整位置」可自由摆放柜子（横柜/竖柜/回字形拼摆）</span>
   </div>
   <div id="shapeBar" class="filters" hidden
@@ -35,12 +35,12 @@
 </div>
 
 <div class="card">
-  <div class="card-head"><span>🛠 添加库位</span></div>
+  <div class="card-head"><span><svg class="ic"><use href="#i-plus"/></svg>添加库位</span></div>
   <div class="filters">
     <select id="parentId" class="input"><option value="">（作为顶层展柜）</option></select>
     <input id="name" class="input grow" placeholder="名称，如 一号展柜 / 第2层 / 钱币盒A">
     <input id="code" class="input" placeholder="编号（留空自动 C01…）" style="width:150px">
-    <button class="btn primary" id="addBtn">➕ 添加</button>
+    <button class="btn primary" id="addBtn"><svg class="ic"><use href="#i-plus"/></svg>添加</button>
   </div>
   <table>
     <thead><tr><th>名称</th><th>编号</th><th>上级</th><th>藏品数</th><th>操作</th></tr></thead>
@@ -136,7 +136,7 @@ async function autoPlace(orphan){
 $('#layoutBtn').onclick = () => {
   editMode = !editMode;
   pickId = null;
-  $('#layoutBtn').textContent = editMode ? '✅ 完成摆放' : '🔒 调整位置';
+  $('#layoutBtn').textContent = editMode ? '完成摆放' : '调整位置';
   $('#layoutBtn').classList.toggle('on', editMode);
   $('#editHint').textContent = editMode
     ? '先点要挪动的柜子，再点目标格——有柜子的格会互换位置'
@@ -239,7 +239,7 @@ async function load(){
   renderMap();
 }
 const _style = document.createElement('style');
-_style.textContent = '.map-cell.picked{outline:3px solid var(--exh-gold);animation:pulse-gold 1s infinite}@keyframes pulse-gold{50%{outline-color:rgba(200,165,98,.25)}}.map-cell.empty{border:1.5px dashed rgba(205,168,105,.3);min-height:70px}.map-cell.empty.editable:hover{border-color:var(--exh-gold);background:rgba(200,165,98,.06)}';
+_style.textContent = '.map-cell.picked{outline:3px solid var(--brand);animation:pulse-red 1s infinite}@keyframes pulse-red{50%{outline-color:rgba(142,31,46,.3)}}';
 document.head.appendChild(_style);
 window.rename = async (id) => {
   const cur = nameOf(id);

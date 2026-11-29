@@ -8,9 +8,9 @@
 </section>
 
 <section id="session" hidden>
-  <div class="statsbar" id="tally"></div>
+  <div class="tally" id="tally"></div>
   <div class="filters">
-    <button class="btn primary" id="finishBtn">✅ 结束盘点，出差异报告</button>
+    <button class="btn primary" id="finishBtn"><svg class="ic"><use href="#i-check"/></svg>结束盘点，出差异报告</button>
     <button class="btn" id="resetBtn">重新开始</button>
   </div>
   <div id="report"></div>
@@ -110,12 +110,12 @@ async function doScan(code){
     row.state = (locId && it.location_id === locId || !locId) ? '在场' : '位置不符';
     feedback(row.state === '在场' ? 'ok' : 'bad');
     toast(row.state === '在场'
-      ? `✓ ${it.item_code || it.name}`
-      : `⚠️ ${it.item_code || code} 账在别处（${it.location_name || '未入库位'}）`,
+      ? `${it.item_code || it.name}`
+      : `${it.item_code || code} 账在别处（${it.location_name || '未入库位'}）`,
       row.state !== '在场');
   } else {
     feedback('bad');
-    toast(`⚠️ 「${it.item_code || code}」不属于本盘点范围（状态非在库或不在该库位）`, true);
+    toast(`「${it.item_code || code}」不属于本盘点范围（状态非在库或不在该库位）`, true);
   }
   render();
 }

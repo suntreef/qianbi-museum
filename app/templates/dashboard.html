@@ -6,8 +6,8 @@
     <div class="sub">今日概览 · 待办聚合 · 快捷入口，一屏掌握全馆状态</div>
   </div>
   <div class="page-actions">
-    <a class="btn primary" href="/capture">📷 开始采集</a>
-    <a class="btn ghost" href="/items">🏛 浏览藏品</a>
+    <a class="btn primary" href="/capture"><svg class="ic"><use href="#i-camera"/></svg>开始采集</a>
+    <a class="btn ghost" href="/items"><svg class="ic"><use href="#i-landmark"/></svg>浏览藏品</a>
   </div>
 </div>
 
@@ -18,18 +18,18 @@
   <!-- 左栏 -->
   <div class="dash-col">
     <div class="card">
-      <div class="card-head"><span>✅ 待办事项</span><span class="hint">按紧急度排序</span></div>
+      <div class="card-head"><span><svg class="ic"><use href="#i-clipboard"/></svg>待办事项</span><span class="hint">按紧急度排序</span></div>
       <div id="todos" class="todo-list"></div>
     </div>
 
     <div class="card">
-      <div class="card-head"><span>🕓 最近入库</span>
+      <div class="card-head"><span><svg class="ic"><use href="#i-clock"/></svg>最近入库</span>
         <a class="btn sm" href="/items">查看全部 →</a></div>
       <div id="recent" class="recent-list"></div>
     </div>
 
     <div class="card" id="trendCard">
-      <div class="card-head"><span>📈 近 14 天入库趋势</span><span class="hint" id="trendSum"></span></div>
+      <div class="card-head"><span><svg class="ic"><use href="#i-activity"/></svg>近 14 天入库趋势</span><span class="hint" id="trendSum"></span></div>
       <div id="trend" class="trend-chart"></div>
     </div>
   </div>
@@ -37,18 +37,18 @@
   <!-- 右栏 -->
   <div class="dash-col">
     <div class="card">
-      <div class="card-head"><span>🚀 快捷入口</span></div>
+      <div class="card-head"><span><svg class="ic"><use href="#i-zap"/></svg>快捷入口</span></div>
       <div class="quick-grid" id="quick"></div>
     </div>
 
     <div class="card">
-      <div class="card-head"><span>🗺 库位分布</span>
+      <div class="card-head"><span><svg class="ic"><use href="#i-map"/></svg>库位分布</span>
         <a class="btn sm" href="/locations">平面图 →</a></div>
       <div id="locDist" class="loc-dist"></div>
     </div>
 
     <div class="card">
-      <div class="card-head"><span>📊 馆藏结构分布</span>
+      <div class="card-head"><span><svg class="ic"><use href="#i-chart"/></svg>馆藏结构分布</span>
         <a class="btn sm" href="/items">全部藏品 →</a></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-4)">
         <div><div class="eyebrow">按品类</div><div id="structCat" class="loc-dist"></div></div>
@@ -57,25 +57,25 @@
     </div>
 
     <div class="card">
-      <div class="card-head"><span>🎯 系列收藏进度</span>
+      <div class="card-head"><span><svg class="ic"><use href="#i-target"/></svg>系列收藏进度</span>
         <span class="hint">点目标数可直接设定（管理员）</span></div>
       <div id="seriesProg" class="loc-dist"></div>
       <p class="hint" style="margin:8px 0 0">各系列藏品数自动累计；目标数点击编辑，进度条一目了然。</p>
     </div>
 
     <div class="card">
-      <div class="card-head"><span>⚡ 批量识别</span>
+      <div class="card-head"><span><svg class="ic"><use href="#i-zap"/></svg>批量识别</span>
         <a class="btn sm" href="/batch">全部任务 →</a></div>
       <div id="jobs" class="job-list"></div>
     </div>
 
     <div class="card">
-      <div class="card-head"><span>🛡 备份状态</span></div>
+      <div class="card-head"><span><svg class="ic"><use href="#i-shield"/></svg>备份状态</span></div>
       <div id="backup" class="backup-box"></div>
       {% if user and user.role == 'admin' %}
       <div class="btns">
-        <a class="btn ghost sm" href="/api/backup/db" download>💾 仅数据库</a>
-        <a class="btn ghost sm" href="/api/export/all" download>📦 导出全库 ZIP</a>
+        <a class="btn ghost sm" href="/api/backup/db" download><svg class="ic"><use href="#i-database"/></svg>仅数据库</a>
+        <a class="btn ghost sm" href="/api/export/all" download><svg class="ic"><use href="#i-down"/></svg>导出全库 ZIP</a>
       </div>
       {% endif %}
     </div>
@@ -88,6 +88,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g,
   c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ADMIN = {{ 'true' if user and user.role == 'admin' else 'false' }};
 const STAFF = {{ 'true' if user and user.role in ('admin','staff') else 'false' }};
+const ico = n => `<svg class="ic"><use href="#i-${n}"/></svg>`;
 
 async function load(){
   const r = await fetch('/api/dashboard');
@@ -107,21 +108,21 @@ async function load(){
   }
 
   const todos = [
-    {n: d.draft, t: '草稿待确认', s: '识别后未核入的藏品', u: '/items?__draft=1', i: '📝'},
-    {n: d.no_photo, t: '待补拍正面照', s: '档案缺主图，建议尽快补齐', u: '/items?__draft=1', i: '📸'},
-    {n: d.no_loc, t: '未归入库位', s: '在库藏品尚未分配展柜', u: '/items?__loc=none', i: '🗺'},
+    {n: d.draft, t: '草稿待确认', s: '识别后未核入的藏品', u: '/items?__draft=1', i: 'clipboard'},
+    {n: d.no_photo, t: '待补拍正面照', s: '档案缺主图，建议尽快补齐', u: '/items?__draft=1', i: 'camera'},
+    {n: d.no_loc, t: '未归入库位', s: '在库藏品尚未分配展柜', u: '/items?__loc=none', i: 'map'},
   ].filter(x => x.n > 0);
   $('#todos').innerHTML = todos.length ? todos.map(x => `
     <a class="todo-row" href="${x.u}">
-      <span class="todo-ico">${x.i}</span>
+      <span class="todo-ico">${ico(x.i)}</span>
       <span class="todo-body"><b>${x.t}</b><small>${x.s}</small></span>
       <span class="todo-count">${x.n}</span><span class="todo-arrow">→</span>
-    </a>`).join('') : '<div class="dash-empty">🎉 全部待办已清空，档案很健康</div>';
+    </a>`).join('') : '<div class="dash-empty">全部待办已清空，档案很健康</div>';
 
   $('#recent').innerHTML = d.recent.length ? d.recent.map(x => `
     <a class="recent-row" href="/items/${x.id}">
       ${x.thumb ? `<img src="${x.thumb}" loading="lazy" decoding="async" alt="">`
-                : `<span class="recent-ph">🪙</span>`}
+                : `<span class="recent-ph ph-empty">${ico('coins')}</span>`}
       <span class="recent-body"><b>${esc(x.name || x.item_code || '未命名')}</b>
         <small>${esc(x.item_code || '')} · ${esc(x.created_at || '')}</small></span>
       <span class="chip c-${esc(x.status||'draft')}">${esc(x.status||'')}</span>
@@ -138,17 +139,17 @@ async function load(){
     : '<div class="dash-empty">近 14 天暂无入库</div>';
 
   const quick = [
-    {u:'/capture', i:'📷', t:'拍照录入', s:'扫码/标签识别'},
-    {u:'/batch', i:'⚡', t:'批量识别', s:'存量冷启动'},
-    {u:'/items', i:'🏛', t:'藏品总库', s:'检索与筛选'},
-    {u:'/inventory', i:'📋', t:'一键盘点', s:'扫码核对'},
-    ...(ADMIN ? [{u:'/locations', i:'🗺', t:'库位平面图', s:'展柜摆放'},
-                 {u:'/checkup', i:'🩺', t:'档案体检', s:'数据质量'},
-                 {u:'/settings', i:'⚙️', t:'站点设置', s:'馆名与LOGO'}] : []),
-    {u:'/pub', i:'🌐', t:'精选展厅', s:'观众视角预览'},
+    {u:'/capture', i:'camera', t:'拍照录入', s:'扫码/标签识别'},
+    {u:'/batch', i:'zap', t:'批量识别', s:'存量冷启动'},
+    {u:'/items', i:'coins', t:'藏品总库', s:'检索与筛选'},
+    {u:'/inventory', i:'clipboard', t:'一键盘点', s:'扫码核对'},
+    ...(ADMIN ? [{u:'/locations', i:'map', t:'库位平面图', s:'展柜摆放'},
+                 {u:'/checkup', i:'activity', t:'档案体检', s:'数据质量'},
+                 {u:'/settings', i:'settings', t:'站点设置', s:'馆名与LOGO'}] : []),
+    {u:'/pub', i:'globe', t:'精选展厅', s:'观众视角预览'},
   ].filter(x => STAFF || !['/batch','/inventory'].includes(x.u));
   $('#quick').innerHTML = quick.map(x => `
-    <a class="quick-item" href="${x.u}"><span class="ico">${x.i}</span>
+    <a class="quick-item" href="${x.u}"><span class="ico">${ico(x.i)}</span>
       <b>${x.t}</b><small>${x.s}</small></a>`).join('');
 
   const locs = d.by_loc || [];
