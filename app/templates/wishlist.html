@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head-left">
+    <h2>征集愿望清单</h2>
+    <div class="sub">想征集的目标藏品与预算——按优先级排序，征得的条目可一键转为馆藏档案</div>
+  </div>
+</div>
+
+<section class="statsbar" id="statsbar"></section>
+
+<div class="filters addrow">
+  <input class="input grow" id="name" placeholder="目标藏品名称，如 光绪通宝 背满汉宁">
+  <select class="input" id="wCat"><option value="">品类</option></select>
+  <select class="input" id="wSeries"><option value="">系列</option></select>
+  <input class="input num-w" id="wBudget" type="number" placeholder="预算上限">
+  <select class="input" id="wPri">
+    <option>中</option><option>高</option><option>低</option>
+  </select>
+  <button class="btn primary" id="addBtn">➕ 加入清单</button>
+</div>
+
+<div class="filters">
+  <button class="mini on" data-st="">全部</button>
+  <button class="mini" data-st="求购中">求购中</button>
+  <button class="mini" data-st="已征集">已征集</button>
+  <button class="mini" data-st="放弃">放弃</button>
+</div>
+<div id="list"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+let curStatus = '';
+const esc = s => String(s ?? '').replace(/[&<>"']/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function j(url, opt){
+  const r = await fetch(url, opt);
+  if(r.status===401) return location='/login';
+  if(r.status===403){ alert('权限不够'); return null; }
+  const d = await r.json().catch(()=>null);
+  if(d === null){ alert(await r.text() || '操作失败'); return null; }
+  return d;
+}
+
+async function loadStats(){
+  const s = await j('/api/stats');
+  const open = s.wishlist_open || 0;
+  $('#statsbar').innerHTML = `
+    <div class="stat-card"><div class="v">${open}</div><div class="k">求购中</div></div>
+    <div class="stat-card gold"><div class="v">${Number(s.wishlist_budget||0).toLocaleString()}</div><div class="k">求购预算合计(元)</div></div>
+    <div class="stat-card"><div class="v">${s.total}</div><div class="k">馆藏总数</div></div>`;
+}
+
+async function load(){
+  const list = await j('/api/wishlist' + (curStatus ? '?status=' + encodeURIComponent(curStatus) : ''));
+  const box = $('#list');
+  box.innerHTML = '';
+  if(!list.length){
+    box.innerHTML = '<div class="empty">清单还是空的——把想征集的藏品加进来</div>';
+    return;
+  }
+  for(const w of list){
+    const el = document.createElement('div');
+    el.className = 'needsrow';
+    const stChip = w.status === '已征集'
+      ? '<span class="chip c-in_stock">已征集</span>'
+      : w.status === '放弃'
+        ? '<span class="chip c-retired">放弃</span>'
+        : '<span class="chip c-reviewing">求购中</span>';
+    el.innerHTML = `
+      <div style="flex:1;min-width:0">
+        <b>${esc(w.name)}</b> ${stChip}
+        <span class="chip c-level">${esc(w.priority)}优先</span>
+        <div class="hint" style="margin-top:4px">
+          ${[w.category, w.series, w.bank, w.denomination, w.year_text].filter(Boolean).map(esc).join(' · ') || '—'}
+        </div>
+        ${w.notes ? `<div class="hint">${esc(w.notes)}</div>` : ''}
+      </div>
+      <div style="text-align:right">
+        <div class="card-price">预算 ${w.budget != null ? Number(w.budget).toLocaleString() : '—'} 元</div>
+        <div class="btns" style="margin-top:6px;justify-content:flex-end">
+          ${w.status === '求购中' ? `<button class="mini on" onclick="toItem(${w.id}, '${esc(w.name)}')">转为馆藏</button>` : ''}
+          <button class="mini del" onclick="delW(${w.id})">删</button>
+        </div>
+      </div>`;
+    box.appendChild(el);
+  }
+}
+window.delW = async id => {
+  if(!confirm('删除这条征集愿望？')) return;
+  await j('/api/wishlist/' + id, {method:'DELETE'});
+  load(); loadStats();
+};
+// 征得：状态改已征集（后续在采集页手动建档并在此登记关联）
+window.toItem = async (id, name) => {
+  const cur = (await j('/api/wishlist')).find(w => w.id === id);
+  if(!cur) return;
+  await j('/api/wishlist/' + id, {method:'PUT',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({...cur, status: '已征集'})});
+  toast('已标记为「已征集」——记得去采集页建档');
+  load(); loadStats();
+};
+
+document.querySelectorAll('.filters .mini[data-st]').forEach(b => {
+  b.onclick = () => {
+    curStatus = b.dataset.st;
+    document.querySelectorAll('.filters .mini[data-st]').forEach(x =>
+      x.classList.toggle('on', x === b));
+    load();
+  };
+});
+$('#addBtn').onclick = async () => {
+  if(!$('#name').value.trim()) return alert('名称必填');
+  const d = await j('/api/wishlist', {method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      name: $('#name').value.trim(),
+      category: $('#wCat').value || null,
+      series: $('#wSeries').value || null,
+      budget: $('#wBudget').value ? parseFloat($('#wBudget').value) : null,
+      priority: $('#wPri').value})});
+  if(d && d.ok){ load(); loadStats(); $('#name').value=''; $('#wBudget').value=''; }
+};
+
+async function fill(sel, type){
+  const list = await j('/api/dict/' + type);
+  for(const d of list){
+    const op = document.createElement('option');
+    op.value = d.name; op.textContent = d.name;
+    sel.appendChild(op);
+  }
+}
+Promise.all([fill($('#wCat'),'category'), fill($('#wSeries'),'series')])
+  .then(() => { load(); loadStats(); });
+</script>
+{% endblock %}

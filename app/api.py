@@ -446,16 +446,22 @@ def item_detail(item_id: int, user: dict = Depends(require_any)):
             "WHERE item_id=? ORDER BY id DESC LIMIT 20", (item_id,)).fetchall()
         # 凭证附件：仅录入及以上可见（含价格信息，对只读用户隐藏）
         atts = []
+        acqs = []
         if user["role"] in ("admin", "staff"):
             atts = [dict(a, url=f"/media/{a['file_path']}".replace("\\", "/")) for a in
                     conn.execute("SELECT id, category, file_path, notes, created_at "
                                  "FROM attachment WHERE item_id=? ORDER BY id", (item_id,))]
+            acqs = [dict(a) for a in conn.execute(
+                "SELECT id, acq_date, acq_type, price, counterparty, notes "
+                "FROM acquisition WHERE item_id=? ORDER BY acq_date, id",
+                (item_id,))]
     out = dict(row)
     out["photos"] = [dict(p, url=f"/media/{p['file_path']}".replace("\\", "/"))
                      for p in photos]
     out["events"] = [dict(e) for e in events]
     out["value_history"] = [dict(v) for v in vhist]
     out["attachments"] = atts
+    out["acquisitions"] = acqs
     if out.get("intro_audio"):
         out["intro_audio_url"] = f"/media/{out['intro_audio']}"
     return _strip_financial(out, user["role"])
@@ -594,6 +600,11 @@ def stats(user: dict = Depends(require_any)):
             "pub_views": conn.execute(
                 "SELECT COALESCE(SUM(pub_views),0) FROM item").fetchone()[0],
             "attachments": conn.execute("SELECT COUNT(*) FROM attachment").fetchone()[0],
+            "wishlist_open": conn.execute(
+                "SELECT COUNT(*) FROM wishlist WHERE status='求购中'").fetchone()[0],
+            "wishlist_budget": conn.execute(
+                "SELECT COALESCE(SUM(budget),0) FROM wishlist WHERE status='求购中'"
+            ).fetchone()[0],
             "est_total": est_total if user["role"] == "admin" else 0,
             "by_category": group("SELECT category, COUNT(*) FROM item GROUP BY category"),
             "by_status": group("SELECT status, COUNT(*) FROM item GROUP BY status"),
@@ -1263,3 +1274,178 @@ def all_events(_: dict = Depends(require_admin)):
                FROM event e LEFT JOIN item i ON i.id = e.item_id
                ORDER BY e.id DESC LIMIT 200""").fetchall()
     return [dict(r) for r in rows]
+
+# ---------- 系列收藏进度（目标数存 settings，管理员可设） ----------
+
+@router.get("/series-progress")
+def series_progress(_: dict = Depends(require_any)):
+    with get_conn() as conn:
+        counts = {r[0]: r[1] for r in conn.execute(
+            "SELECT series, COUNT(*) FROM item "
+            "WHERE series IS NOT NULL AND series != '' "
+            "GROUP BY series").fetchall()}
+    import json as _json
+    targets = {}
+    try:
+        targets = _json.loads(get_setting("series_targets") or "{}")
+    except Exception:
+        targets = {}
+    keys = sorted(set(counts) | set(targets),
+                  key=lambda k: -counts.get(k, 0))
+    return [{"series": k, "count": counts.get(k, 0),
+             "target": targets.get(k)} for k in keys]
+
+
+class SeriesTargetPayload(BaseModel):
+    series: str
+    target: int
+
+
+@router.put("/series-target")
+def set_series_target(p: SeriesTargetPayload, _: dict = Depends(require_admin)):
+    """设定某时代系列的收藏目标数（进度条分母）。"""
+    import json as _json
+    if not p.series.strip():
+        raise HTTPException(400, "系列名必填")
+    if p.target < 0 or p.target > 1000000:
+        raise HTTPException(400, "目标数不合理")
+    try:
+        targets = _json.loads(get_setting("series_targets") or "{}")
+    except Exception:
+        targets = {}
+    if p.target == 0:
+        targets.pop(p.series.strip(), None)
+    else:
+        targets[p.series.strip()] = p.target
+    set_setting("series_targets", _json.dumps(targets, ensure_ascii=False))
+    return {"ok": True}
+
+# ---------- 征集愿望清单 ----------
+
+class WishPayload(BaseModel):
+    name: str
+    category: Optional[str] = None
+    series: Optional[str] = None
+    bank: Optional[str] = None
+    denomination: Optional[str] = None
+    year_text: Optional[str] = None
+    budget: Optional[float] = None
+    priority: str = "中"
+    status: str = "求购中"
+    notes: Optional[str] = None
+
+
+WISH_STATUS = ("求购中", "已征集", "放弃")
+WISH_PRIORITY = ("高", "中", "低")
+
+
+@router.get("/wishlist")
+def wishlist_list(status: Optional[str] = None,
+                  user: dict = Depends(require_any)):
+    where, vals = ["1=1"], []
+    if status:
+        where.append("status = ?")
+        vals.append(status)
+    with get_conn() as conn:
+        rows = conn.execute(
+            f"SELECT * FROM wishlist WHERE {' AND '.join(where)} "
+            "ORDER BY CASE priority WHEN '高' THEN 0 WHEN '中' THEN 1 "
+            "ELSE 2 END, id DESC", vals).fetchall()
+    return [dict(r) for r in rows]
+
+
+@router.post("/wishlist")
+def wishlist_add(p: WishPayload, user: dict = Depends(require_staff)):
+    if not p.name.strip():
+        raise HTTPException(400, "名称必填")
+    if p.priority not in WISH_PRIORITY or p.status not in WISH_STATUS:
+        raise HTTPException(400, "优先级或状态不对")
+    with get_conn() as conn:
+        cur = conn.execute(
+            """INSERT INTO wishlist(name, category, series, bank, denomination,
+               year_text, budget, priority, status, notes, created_by)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+            (p.name.strip(), p.category, p.series, p.bank, p.denomination,
+             p.year_text, p.budget, p.priority, p.status, p.notes,
+             user["username"]))
+    return {"ok": True, "id": cur.lastrowid}
+
+
+@router.put("/wishlist/{wish_id}")
+def wishlist_update(wish_id: int, p: WishPayload,
+                    user: dict = Depends(require_staff)):
+    if p.priority not in WISH_PRIORITY or p.status not in WISH_STATUS:
+        raise HTTPException(400, "优先级或状态不对")
+    with get_conn() as conn:
+        cur = conn.execute(
+            """UPDATE wishlist SET name=?, category=?, series=?, bank=?,
+               denomination=?, year_text=?, budget=?, priority=?, status=?, notes=?
+               WHERE id=?""",
+            (p.name.strip(), p.category, p.series, p.bank, p.denomination,
+             p.year_text, p.budget, p.priority, p.status, p.notes, wish_id))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "条目不存在")
+    return {"ok": True}
+
+
+@router.delete("/wishlist/{wish_id}")
+def wishlist_del(wish_id: int, _: dict = Depends(require_staff)):
+    with get_conn() as conn:
+        cur = conn.execute("DELETE FROM wishlist WHERE id=?", (wish_id,))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "条目不存在")
+    return {"ok": True}
+
+
+# ---------- 获得来源链 ----------
+
+class AcqPayload(BaseModel):
+    acq_date: Optional[str] = None
+    acq_type: str = "购入"
+    price: Optional[float] = None
+    counterparty: Optional[str] = None
+    notes: Optional[str] = None
+
+
+ACQ_TYPES = ("购入", "交换", "赠予", "移交", "征集")
+
+
+@router.post("/items/{item_id}/acquisitions")
+def add_acquisition(item_id: int, p: AcqPayload,
+                    user: dict = Depends(require_staff)):
+    if p.acq_type not in ACQ_TYPES:
+        raise HTTPException(400, "获得方式不对")
+    with get_conn() as conn:
+        if not conn.execute("SELECT id FROM item WHERE id=?",
+                            (item_id,)).fetchone():
+            raise HTTPException(404, "藏品不存在")
+        cur = conn.execute(
+            """INSERT INTO acquisition(item_id, acq_date, acq_type, price,
+               counterparty, notes, created_by) VALUES(?,?,?,?,?,?,?)""",
+            (item_id, p.acq_date, p.acq_type, p.price, p.counterparty,
+             p.notes, user["username"]))
+        conn.execute(
+            "INSERT INTO event(item_id, kind, detail, operator) VALUES(?,?,?,?)",
+            (item_id, "来源记录", f"{p.acq_type}"
+             + (f" ¥{p.price:g}" if p.price else ""), user["username"]))
+    return {"ok": True, "id": cur.lastrowid}
+
+
+@router.get("/items/{item_id}/acquisitions")
+def list_acquisitions(item_id: int, user: dict = Depends(require_any)):
+    if user["role"] == "viewer":
+        return []
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, acq_date, acq_type, price, counterparty, notes "
+            "FROM acquisition WHERE item_id=? ORDER BY id", (item_id,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+@router.delete("/acquisitions/{acq_id}")
+def del_acquisition(acq_id: int, user: dict = Depends(require_staff)):
+    with get_conn() as conn:
+        cur = conn.execute("DELETE FROM acquisition WHERE id=?", (acq_id,))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "记录不存在")
+    return {"ok": True}

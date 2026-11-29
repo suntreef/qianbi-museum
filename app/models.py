@@ -163,6 +163,38 @@ CREATE TABLE IF NOT EXISTS attachment (
 );
 CREATE INDEX IF NOT EXISTS idx_att_item ON attachment(item_id);
 
+-- 征集愿望清单（想征集的目标藏品：民间博物馆的征集计划）
+CREATE TABLE IF NOT EXISTS wishlist (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    name         TEXT NOT NULL,               -- 目标藏品名称
+    category     TEXT,                        -- 品类（字典）
+    series       TEXT,                        -- 时代系列
+    bank         TEXT,                        -- 发行机构
+    denomination TEXT,                        -- 目标面值
+    year_text    TEXT,                        -- 目标纪年
+    budget       REAL,                        -- 预算上限（元）
+    priority     TEXT DEFAULT '中',           -- 高/中/低
+    status       TEXT DEFAULT '求购中',       -- 求购中/已征集/放弃
+    item_id      INTEGER REFERENCES item(id), -- 征得后关联的馆藏档案
+    notes        TEXT,
+    created_by   TEXT,
+    created_at   TEXT DEFAULT (datetime('now','localtime'))
+);
+
+-- 获得来源链（每件藏品的多次获得记录：购入/交换/赠予/移交，配合凭证附件）
+CREATE TABLE IF NOT EXISTS acquisition (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    item_id      INTEGER NOT NULL REFERENCES item(id),
+    acq_date     TEXT,                        -- 获得日期
+    acq_type     TEXT DEFAULT '购入',         -- 购入/交换/赠予/移交/征集
+    price        REAL,                        -- 金额（元）
+    counterparty TEXT,                        -- 相对方（出售人/移交单位）
+    notes        TEXT,
+    created_by   TEXT,
+    created_at   TEXT DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_acq_item ON acquisition(item_id);
+
 -- 估值历史（每次估值变更留痕：手动/AI参考）
 CREATE TABLE IF NOT EXISTS value_history (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -242,6 +274,22 @@ def init_db() -> None:
         _ensure_column(conn, "location", "grid_y", "INTEGER")
         _ensure_column(conn, "location", "grid_w", "INTEGER DEFAULT 1")  # 格子跨距
         _ensure_column(conn, "location", "grid_h", "INTEGER DEFAULT 1")
+        # 一次性迁移：老数据单笔采购字段 → 获得来源链首条记录（幂等）
+        if not get_setting("mig_acq_done"):
+            import datetime as _dt
+            n_mig = 0
+            for r in conn.execute(
+                    "SELECT id, purchase_price, purchase_date, source, created_by "
+                    "FROM item WHERE purchase_price IS NOT NULL").fetchall():
+                conn.execute(
+                    "INSERT INTO acquisition(item_id, acq_date, acq_type, "
+                    "price, counterparty, notes, created_by) VALUES(?,?,?,?,?,?,?)",
+                    (r["id"], r["purchase_date"], r["source"] or "购入",
+                     r["purchase_price"], None, "迁移自原采购字段",
+                     r["created_by"] or "system"))
+                n_mig += 1
+            if n_mig:
+                set_setting("mig_acq_done", str(n_mig))
         try:
             # FTS 结构随版本演进（字段可能增减），启动时删除重建；
             # 索引数据本来就全量来自 item 表，紧随其后的 fts_rebuild 无损补齐

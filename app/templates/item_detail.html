@@ -82,6 +82,30 @@
     </div>
 
     <div class="card">
+      <div class="card-head"><span>🔗 获得来源链（多笔记录）</span>
+        <button class="mini on" id="acqAdd">➕ 添加记录</button></div>
+      <div id="acqList"></div>
+      <div id="acqAdder" class="fieldrow" hidden style="margin-top:10px;
+        padding-top:10px;border-top:1px dashed var(--line)">
+        <label class="field slim"><span>日期</span>
+          <input id="acqDate" class="input" type="date"></label>
+        <label class="field slim"><span>方式</span>
+          <select id="acqType" class="input">
+            <option>购入</option><option>交换</option><option>赠予</option>
+            <option>移交</option><option>征集</option>
+          </select></label>
+        <label class="field slim"><span>金额</span>
+          <input id="acqPrice" class="input num" type="number" step="0.01"></label>
+        <label class="field"><span>相对方</span>
+          <input id="acqParty" class="input" placeholder="出售人 / 移交单位"></label>
+        <label class="field full"><span>说明</span>
+          <input id="acqNotes" class="input" placeholder="如：2026年秋拍购得"></label>
+        <button class="btn primary fixed" id="acqSave">保存记录</button>
+      </div>
+      <p class="hint" style="margin:8px 0 0">同一件藏品可以有多笔获得记录（先后购入、交换所得…），配合凭证附件构成完整来源链。</p>
+    </div>
+
+    <div class="card">
       <div class="card-head"><span>🕓 档案流转日志</span></div>
       <div class="tblwrap" style="margin-top:0">
         <table id="events">
@@ -313,6 +337,57 @@ async function buildForm(d){
       const r = await j(`/api/items/${ID}/attachments`, {method:'POST', body: fd});
       if(r && r.ok) location.reload();
       e.target.value = '';
+    };
+  }
+
+  // 获得来源链
+  const acqList = document.getElementById('acqList');
+  function renderAcq(list){
+    acqList.innerHTML = list.length ? '' :
+      '<span class="hint">还没有获得记录——每笔购入/交换/赠予都值得记录</span>';
+    for(const a of list){
+      const row = document.createElement('div');
+      row.className = 'needsrow';
+      row.innerHTML = `<div style="flex:1;min-width:0">
+        <b>${esc(a.acq_type)}</b>
+        ${a.price!=null ? `<span class="card-price">¥${Number(a.price).toLocaleString()}</span>` : ''}
+        <div class="hint">${esc(a.acq_date||'')} ${esc(a.counterparty||'')} ${esc(a.notes||'')}</div>
+      </div>`;
+      const del = document.createElement('button');
+      del.className = 'mini del'; del.textContent = '删';
+      del.onclick = async () => {
+        if(!confirm('删除这条来源记录？')) return;
+        await j('/api/acquisitions/' + a.id, {method:'DELETE'});
+        renderAcq((await j(`/api/items/${ID}/acquisitions`)) || []);
+      };
+      row.appendChild(del);
+      acqList.appendChild(row);
+    }
+  }
+  if(acqList){
+    renderAcq(d.acquisitions || []);
+    const addBtn = document.getElementById('acqAdd');
+    if(addBtn) addBtn.onclick = () => {
+      const adder = document.getElementById('acqAdder');
+      if(adder) adder.hidden = !adder.hidden;
+    };
+    const acqSave = document.getElementById('acqSave');
+    if(acqSave) acqSave.onclick = async () => {
+      if(acqSave.dataset.busy) return;
+      acqSave.dataset.busy = '1';
+      const fd = new FormData();
+      fd.append('acq_date', document.getElementById('acqDate').value || '');
+      fd.append('acq_type', document.getElementById('acqType').value);
+      fd.append('price', document.getElementById('acqPrice').value || '');
+      fd.append('counterparty', document.getElementById('acqParty').value || '');
+      fd.append('notes', document.getElementById('acqNotes').value || '');
+      const r = await j(`/api/items/${ID}/acquisitions`, {method:'POST', body: fd});
+      delete acqSave.dataset.busy;
+      if(r && r.ok){
+        const d = await j(`/api/items/${ID}`);
+        renderAcq(d.acquisitions || []);
+        document.getElementById('acqAdder').hidden = true;
+      }
     };
   }
 

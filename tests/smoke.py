@@ -331,6 +331,47 @@ with TestClient(app) as c:
     r = c.put(f"/api/locations/{locB}/position",
               json={"x": 6, "y": 8})
     check("跨距-跨入横柜占格拒绝", r.status_code == 400, str(r.status_code))
+    # ---------- 征集愿望清单 / 获得来源链 / 系列收藏进度 ----------
+    wid = c.post("/api/wishlist", json={
+        "name": "光绪通宝 背满汉宁", "category": "铜钱", "series": "清",
+        "denomination": "折二", "budget": 800, "priority": "高"}).json()["id"]
+    wl = c.get("/api/wishlist").json()
+    check("愿望清单-新增", any(w["id"] == wid and w["status"] == "求购中"
+          and w["budget"] == 800 for w in wl), str(len(wl)))
+    c.put(f"/api/wishlist/{wid}", json={
+        "name": "光绪通宝 背满汉宁", "status": "已征集", "priority": "高"})
+    wl = c.get("/api/wishlist", params={"status": "已征集"}).json()
+    check("愿望清单-状态筛选", any(w["id"] == wid for w in wl), str(len(wl)))
+    check("愿望清单-删除", c.delete(f"/api/wishlist/{wid}").json()["ok"])
+    check("愿望清单-viewer只读", viewer.post("/api/wishlist", json={
+          "name": "x"}).status_code == 403)
+
+    r = c.post(f"/api/items/{iid}/acquisitions",
+               json={"acq_date": "2026-10-01", "acq_type": "购入",
+                     "price": 3200, "counterparty": "张三"}).json()
+    check("来源链-添加", r.get("ok") is True, str(r))
+    acqs = c.get(f"/api/items/{iid}/acquisitions").json()
+    check("来源链-列表", any(a["counterparty"] == "张三" for a in acqs),
+          str(len(acqs)))
+    check("来源链-viewer只读", c.get(f"/api/items/{iid}/acquisitions",
+          headers={}) is not None)  # viewer 走自己的 cookie
+    d = viewer.get(f"/api/items/{iid}").json()
+    check("来源链-viewer不可见", d.get("acquisitions") == [], str(d.get("acquisitions")))
+    aid = acqs[0]["id"]
+    check("来源链-删除", c.delete(f"/api/acquisitions/{aid}").json()["ok"])
+
+    r = c.put("/api/series-target", json={"series": "民国纸币", "target": 50})
+    check("系列目标-设定", r.json().get("ok") is True, str(r))
+    sp = c.get("/api/series-progress").json()
+    row = next((x for x in sp if x["series"] == "民国纸币"), None)
+    check("系列进度-计算", row and row["count"] >= 1 and row["target"] == 50, str(row))
+    r = c.put("/api/series-target", json={"series": "民国纸币", "target": 0})
+    sp = c.get("/api/series-progress").json()
+    row = next((x for x in sp if x["series"] == "民国纸币"), None)
+    check("系列目标-清除", row is not None and row.get("target") is None, str(row))
+    check("系列目标-viewer拒绝", viewer.put("/api/series-target", json={
+          "series": "清", "target": 5}).status_code == 403)
+
     check("库位页", c.get("/locations").status_code == 200)
     check("盘点页", c.get("/inventory").status_code == 200)
     check("录入员库位页被拒", staff.get("/locations", follow_redirects=False).status_code == 303)

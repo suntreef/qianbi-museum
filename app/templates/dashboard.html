@@ -48,6 +48,22 @@
     </div>
 
     <div class="card">
+      <div class="card-head"><span>📊 馆藏结构分布</span>
+        <a class="btn sm" href="/items">全部藏品 →</a></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-4)">
+        <div><div class="eyebrow">按品类</div><div id="structCat" class="loc-dist"></div></div>
+        <div><div class="eyebrow">按时代系列</div><div id="structSeries" class="loc-dist"></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><span>🎯 系列收藏进度</span>
+        <span class="hint">点目标数可直接设定（管理员）</span></div>
+      <div id="seriesProg" class="loc-dist"></div>
+      <p class="hint" style="margin:8px 0 0">各系列藏品数自动累计；目标数点击编辑，进度条一目了然。</p>
+    </div>
+
+    <div class="card">
       <div class="card-head"><span>⚡ 批量识别</span>
         <a class="btn sm" href="/batch">全部任务 →</a></div>
       <div id="jobs" class="job-list"></div>
@@ -162,5 +178,59 @@ async function load(){
         : '系统每天自动备份到 data/backups/（保留 30 份）'}</small></div></div>`;
 }
 load();
+
+// ---------- 馆藏结构分布 + 系列收藏进度（独立数据源） ----------
+(async () => {
+  const esc2 = s => String(s ?? '').replace(/[&<>"']/g,
+    c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const ADMIN = document.body.dataset.admin === '1';
+  try {
+    const st = await (await fetch('/api/stats')).json();
+    const draw = (obj, el) => {
+      const keys = Object.keys(obj).sort((a,b)=>obj[b]-obj[a]).slice(0,6);
+      const max = Math.max(1, ...keys.map(k=>obj[k]));
+      document.getElementById(el).innerHTML = keys.length
+        ? keys.map(k => `<div class="loc-row">
+            <span class="loc-name"><span>${esc2(k)}</span><b>${obj[k]}</b></span>
+            <span class="loc-track"><span class="loc-fill" style="width:${Math.round(obj[k]/max*100)}%"></span></span>
+          </div>`).join('')
+        : '<div class="dash-empty">暂无数据</div>';
+    };
+    draw(st.by_category || {}, 'structCat');
+    draw(st.by_series || {}, 'structSeries');
+  } catch(e){}
+  async function renderSeries(){
+    try {
+      const rows = await (await fetch('/api/series-progress')).json();
+      const el = document.getElementById('seriesProg');
+      el.innerHTML = rows.length ? rows.map((r, i) => {
+        const pct = r.target ? Math.min(100, Math.round(r.count / r.target * 100)) : null;
+        return `<div class="loc-row">
+          <span class="loc-name"><span>${esc2(r.series)}</span>
+            <span class="num" data-i="${i}" style="${ADMIN?'cursor:pointer;':''}"
+              title="${ADMIN?'点击设定目标数':''}">${r.count}${r.target ? ' / ' + r.target : ''}</span></span>
+          <span class="loc-track"><span class="loc-fill" style="width:${pct || Math.min(100, r.count*8)}%"></span></span>
+          ${r.target && pct >= 100 ? '<span class="chip c-in_stock">已达成</span>' : ''}
+        </div>`;
+      }).join('') : '<div class="dash-empty">还没有成系列的藏品</div>';
+      el.querySelectorAll('.loc-name .num').forEach(sp => {
+        sp.onclick = async () => {
+          if(!ADMIN) return;
+          const i = parseInt(sp.dataset.i);
+          const rows2 = await (await fetch('/api/series-progress')).json();
+          const r = rows2[i];
+          if(!r) return;
+          const t = prompt(`设定「${r.series}」的收藏目标数（0=清除）：`, r.target || '');
+          if(t === null) return;
+          const rr = await fetch('/api/series-target', {method:'PUT',
+            headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({series: r.series, target: parseInt(t) || 0})});
+          if(rr.ok) renderSeries();
+        };
+      });
+    } catch(e){}
+  }
+  renderSeries();
+})();
 </script>
 {% endblock %}

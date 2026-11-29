@@ -34,6 +34,14 @@ def home(request: Request):
     return RedirectResponse("/dashboard" if _authed(request) else "/login", 303)
 
 
+@router.get("/wishlist")
+def wishlist_page(request: Request):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", 303)
+    return templates.TemplateResponse(request, "wishlist.html", _ctx(request))
+
+
 @router.get("/dashboard")
 def dashboard_page(request: Request):
     if not _authed(request):
