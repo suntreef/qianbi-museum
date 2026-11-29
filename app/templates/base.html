@@ -4,67 +4,108 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{{ site.name or '钱币博物馆' }} · 典藏数字化管理</title>
-<link rel="stylesheet" href="/static/app.css?v=0.10.1c">
-<meta name="theme-color" content="#1a2422">
+<link rel="stylesheet" href="/static/app.css?v=0.11.0">
+<meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="典藏管理">
 <meta name="mobile-web-app-capable" content="yes">
 </head>
 <body>
-<header class="topbar">
-  <div class="topbar-inner">
-    <a class="brand" href="/items">
-      {% if site.img %}<img class="brand-img" src="/media/settings/logo.png" alt="logo">
-      {% else %}<span class="seal">{{ site.char or '泉' }}</span>{% endif %}
-      <span class="name-wrap">
-        <span class="name">{{ site.name }}</span>
-        <span class="sub-en">Numismatic Museum</span>
-      </span>
-    </a>
-    <span class="ver-badge" title="当前系统版本">v{{ version }}</span>
-    <nav id="topNav" class="desk-nav">
-      {% if user %}
-      <a href="/dashboard" data-nav="/dashboard">🏠 工作台</a>
-      <span class="nav-div"></span>
-      <a href="/capture" data-nav="/capture">📷 采集</a>
-      <a href="/batch" data-nav="/batch">⚡ 批量</a>
-      {% if user.role in ('admin', 'staff') %}<a href="/inventory" data-nav="/inventory">📋 盘点</a>{% endif %}
-      <span class="nav-div"></span>
-      <a href="/items" data-nav="/items">🏛 藏品总库</a>
-      <a href="/locations" data-nav="/locations">🗺 库位平面图</a>
-      {% if user.role == 'admin' %}
-      <span class="nav-div"></span>
-      <div class="nav-drop" id="adminDrop">
-        <button type="button" aria-haspopup="true">⚙️ 管理 <span class="caret">▾</span></button>
-        <div class="drop-menu">
-          <a href="/checkup" data-nav="/checkup">🩺 档案体检</a>
-          <a href="/dict" data-nav="/dict">📖 字典管理</a>
-          <a href="/logs" data-nav="/logs">📜 操作日志</a>
-          <a href="/users" data-nav="/users">👥 用户</a>
-          <a href="/settings" data-nav="/settings">⚙️ 站点设置</a>
-        </div>
-      </div>
-      {% endif %}
-      <span class="who">{{ {'admin':'管理员','staff':'录入员','viewer':'访客'}[user.role] }} · {{ user.username }}</span>
-      <a class="out" href="#" onclick="fetch('/api/logout',{method:'POST'}).finally(()=>location='/login')">退出</a>
-      {% endif %}
-    </nav>
-  </div>
-</header>
+<!-- SVG 线性图标 sprite（Lucide 风格，无 emoji） -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
+  <symbol id="i-clipboard" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/></symbol>
+  <symbol id="i-landmark" viewBox="0 0 24 24"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></symbol>
+  <symbol id="i-coins" viewBox="0 0 24 24"><circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></symbol>
+</svg>
 
-<main>{% block content %}{% endblock %}</main>
+{% set path = request.url.path %}
+{% if user %}
+<aside class="sidebar">
+  <a class="brand" href="/dashboard">
+    {% if site.img %}<img class="brand-logo" src="/media/settings/logo.png" alt="logo">
+    {% else %}<span class="brand-logo">{{ site.char or '泉' }}</span>{% endif %}
+    <span class="name">{{ site.name }}</span>
+  </a>
+  <div class="snav">
+    <div class="grp">概览</div>
+    <a href="/dashboard" data-nav="/dashboard"><svg class="ic"><use href="#i-home"/></svg>工作台</a>
+    <div class="grp">作业</div>
+    <a href="/capture" data-nav="/capture"><svg class="ic"><use href="#i-camera"/></svg>采集录入</a>
+    <a href="/batch" data-nav="/batch"><svg class="ic"><use href="#i-zap"/></svg>批量识别</a>
+    {% if user.role in ('admin', 'staff') %}
+    <a href="/inventory" data-nav="/inventory"><svg class="ic"><use href="#i-clipboard"/></svg>盘点核对</a>
+    {% endif %}
+    <div class="grp">馆藏</div>
+    <a href="/items" data-nav="/items"><svg class="ic"><use href="#i-coins"/></svg>藏品总库</a>
+    <a href="/locations" data-nav="/locations"><svg class="ic"><use href="#i-map"/></svg>库位平面图</a>
+    {% if user.role == 'admin' %}
+    <div class="grp">系统</div>
+    <a href="/checkup" data-nav="/checkup"><svg class="ic"><use href="#i-activity"/></svg>档案体检</a>
+    <a href="/dict" data-nav="/dict"><svg class="ic"><use href="#i-book"/></svg>字典管理</a>
+    <a href="/logs" data-nav="/logs"><svg class="ic"><use href="#i-file"/></svg>操作日志</a>
+    <a href="/users" data-nav="/users"><svg class="ic"><use href="#i-users"/></svg>用户</a>
+    <a href="/settings" data-nav="/settings"><svg class="ic"><use href="#i-settings"/></svg>设置</a>
+    {% endif %}
+  </div>
+  <div class="side-foot">
+    <span class="who"><span class="avatar">{{ user.username[0] | upper }}</span>
+      {{ {'admin':'管理员','staff':'录入员','viewer':'访客'}[user.role] }} · {{ user.username }}</span>
+    <a href="#" onclick="fetch('/api/logout',{method:'POST'}).finally(()=>location='/login')">
+      <svg class="ic" style="width:14px;height:14px"><use href="#i-out"/></svg>退出</a>
+  </div>
+</aside>
+{% endif %}
+<div class="shell">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="{% if user %}/dashboard{% else %}/login{% endif %}">
+        {% if site.img %}<img class="brand-logo" src="/media/settings/logo.png" alt="logo">
+        {% else %}<span class="brand-logo">{{ site.char or '泉' }}</span>{% endif %}
+        <span class="name">{{ site.name }}</span>
+      </a>
+      <span class="ver-badge" title="当前系统版本">v{{ version }}</span>
+      <nav>
+        {% if user %}
+        <a class="out" href="#" onclick="fetch('/api/logout',{method:'POST'}).finally(()=>location='/login')">
+          <svg class="ic" style="width:15px;height:15px"><use href="#i-out"/></svg>退出</a>
+        {% else %}
+        <a href="/login">登录</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+  <main>{% block content %}{% endblock %}</main>
+</div>
 
 {% if user %}
-<nav class="mobile-dock" id="mobileDock" aria-label="主导航">
-  <a href="/dashboard" data-nav="/dashboard"><span class="ico">🏠</span><span>工作台</span></a>
-  <a href="/capture" data-nav="/capture"><span class="ico">📷</span><span>采集</span></a>
-  <a href="/items" data-nav="/items"><span class="ico">🏛</span><span>藏品</span></a>
-  <a href="/batch" data-nav="/batch"><span class="ico">⚡</span><span>批量</span></a>
-  <button type="button" id="dockMore" aria-label="更多功能"><span class="ico">⋯</span><span>更多</span></button>
+<nav class="dock" id="mobileDock" aria-label="主导航">
+  {% if user.role in ('admin', 'staff') %}
+  <a href="/capture" data-nav="/capture"><svg class="ic"><use href="#i-camera"/></svg><span>采集</span></a>
+  <a href="/batch" data-nav="/batch"><svg class="ic"><use href="#i-zap"/></svg><span>批量</span></a>
+  {% endif %}
+  <a href="/items" data-nav="/items"><svg class="ic"><use href="#i-coins"/></svg><span>藏品</span></a>
+  {% if user.role in ('admin', 'staff') %}
+  <a href="/inventory" data-nav="/inventory"><svg class="ic"><use href="#i-clipboard"/></svg><span>盘点</span></a>
+  {% endif %}
+  <button type="button" id="dockMore" aria-label="更多功能"><svg class="ic"><use href="#i-more"/></svg><span>更多</span></button>
 </nav>
 
 <div class="mobile-sheet" id="mobileSheet" hidden>
@@ -75,20 +116,20 @@
       <span class="who">{{ {'admin':'管理员','staff':'录入员','viewer':'访客'}[user.role] }} · {{ user.username }}</span>
     </div>
     <div class="sheet-grid">
-      <a href="/dashboard" data-nav="/dashboard"><span class="ico">🏠</span>工作台</a>
-      <a href="/capture" data-nav="/capture"><span class="ico">📷</span>采集</a>
-      <a href="/items" data-nav="/items"><span class="ico">🏛</span>藏品</a>
-      <a href="/batch" data-nav="/batch"><span class="ico">⚡</span>批量</a>
+      <a href="/dashboard" data-nav="/dashboard"><svg class="ic"><use href="#i-home"/></svg>工作台</a>
+      <a href="/items" data-nav="/items"><svg class="ic"><use href="#i-coins"/></svg>藏品</a>
       {% if user.role in ('admin', 'staff') %}
-      <a href="/inventory" data-nav="/inventory"><span class="ico">📋</span>盘点</a>
+      <a href="/capture" data-nav="/capture"><svg class="ic"><use href="#i-camera"/></svg>采集</a>
+      <a href="/batch" data-nav="/batch"><svg class="ic"><use href="#i-zap"/></svg>批量</a>
+      <a href="/inventory" data-nav="/inventory"><svg class="ic"><use href="#i-clipboard"/></svg>盘点</a>
       {% endif %}
       {% if user.role == 'admin' %}
-      <a href="/locations" data-nav="/locations"><span class="ico">🗺</span>库位</a>
-      <a href="/checkup" data-nav="/checkup"><span class="ico">🩺</span>体检</a>
-      <a href="/dict" data-nav="/dict"><span class="ico">📖</span>字典</a>
-      <a href="/logs" data-nav="/logs"><span class="ico">🧾</span>日志</a>
-      <a href="/users" data-nav="/users"><span class="ico">👥</span>用户</a>
-      <a href="/settings" data-nav="/settings"><span class="ico">⚙️</span>设置</a>
+      <a href="/locations" data-nav="/locations"><svg class="ic"><use href="#i-map"/></svg>库位</a>
+      <a href="/checkup" data-nav="/checkup"><svg class="ic"><use href="#i-activity"/></svg>体检</a>
+      <a href="/dict" data-nav="/dict"><svg class="ic"><use href="#i-book"/></svg>字典</a>
+      <a href="/logs" data-nav="/logs"><svg class="ic"><use href="#i-file"/></svg>日志</a>
+      <a href="/users" data-nav="/users"><svg class="ic"><use href="#i-users"/></svg>用户</a>
+      <a href="/settings" data-nav="/settings"><svg class="ic"><use href="#i-settings"/></svg>设置</a>
       {% endif %}
     </div>
     <button class="sheet-logout" type="button" id="sheetLogout">退出登录</button>
@@ -110,25 +151,8 @@
     const target = a.getAttribute('data-nav');
     if (path === target || (target !== '/' && path.startsWith(target + '/'))) {
       a.classList.add('active');
-      const drop = a.closest('.nav-drop');
-      if (drop) drop.querySelector('button')?.classList.add('active');
     }
   });
-  // 管理 ▾ 下拉：点击切换，点外部 / Esc 关闭
-  const adminDrop = document.getElementById('adminDrop');
-  if (adminDrop) {
-    const btn = adminDrop.querySelector('button');
-    btn.addEventListener('click', e => {
-      e.stopPropagation();
-      adminDrop.classList.toggle('open');
-    });
-    document.addEventListener('click', e => {
-      if (!adminDrop.contains(e.target)) adminDrop.classList.remove('open');
-    });
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') adminDrop.classList.remove('open');
-    });
-  }
   const sheet = document.getElementById('mobileSheet');
   const more = document.getElementById('dockMore');
   if (more && sheet) {
@@ -144,7 +168,6 @@
   if (logout) logout.onclick = () =>
     fetch('/api/logout', {method:'POST'}).finally(() => location = '/login');
 
-  // 站内通知：批量任务完成 / 备份失败，登录后每 30 秒轮询一次，只提示新事件
   {% if user %}
   const seenKey = 'qm_seen_job';
   const alertedBk = 'qm_bk_alerted';
@@ -165,21 +188,20 @@
         const seen = parseInt(localStorage.getItem(seenKey) || '0', 10);
         if(j.id > seen){
           localStorage.setItem(seenKey, String(j.id));
-          if(seen > 0)   // 首次访问只记录，不打扰
-            toastMsg(`⚡ 批量任务 #${j.id} 已完成：识别 ${j.ok} 件、重复 ${j.dup}、失败 ${j.fail}，去确认草稿`);
+          if(seen > 0)
+            toastMsg(`批量任务 #${j.id} 已完成：识别 ${j.ok} 件、重复 ${j.dup}、失败 ${j.fail}，去确认草稿`);
         }
       }
       if(n.backup_failed && !sessionStorage.getItem(alertedBk)){
         sessionStorage.setItem(alertedBk, '1');
-        toastMsg('🛡 最近一次自动备份失败，请检查 data/backups/ 目录', true);
+        toastMsg('最近一次自动备份失败，请检查 data/backups/ 目录', true);
       }
-    } catch(e){ /* 网络波动静默，下次再试 */ }
+    } catch(e){ }
   }
   pollNotices();
   setInterval(pollNotices, 30000);
   {% endif %}
 
-  // PWA：注册 Service Worker（仅 HTTPS / localhost 生效，失败静默不影响站点）
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -196,7 +218,6 @@
     pwaPrompt = e;
     if (pwaBar && !pwaDismissed) pwaBar.classList.add('show');
   });
-  // iOS Safari 不派发 beforeinstallprompt，改为手动引导「添加到主屏幕」
   const pwaIOS = /iphone|ipad|ipod/i.test(navigator.userAgent)
     && !/crios|fxios|edgios|chrome|android/i.test(navigator.userAgent)
     && window.navigator.standalone !== true;
