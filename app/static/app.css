@@ -899,3 +899,37 @@ tr.rowlink { cursor: pointer; }
   }
   .item-card:hover, .stat-card:hover { transform: none; }
 }
+
+/* ============ 桌面导航：管理下拉 ============ */
+.desk-nav .nav-drop { position: relative; }
+.desk-nav .nav-drop > button {
+  border: none; background: transparent; cursor: pointer;
+  color: #c4bfb2; font-size: var(--fs-s); font-weight: 500;
+  padding: 7px 14px; border-radius: 999px; white-space: nowrap;
+  font-family: inherit; transition: all var(--dur-fast, 140ms);
+}
+.desk-nav .nav-drop > button:hover { color: #fff; background: rgba(255,255,255,.07); }
+.desk-nav .nav-drop .caret { font-size: 10px; opacity: .7; }
+.desk-nav .nav-drop .drop-menu {
+  display: none; position: absolute; top: calc(100% + 10px); right: 0;
+  background: rgba(26, 34, 30, .97);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border: 1px solid rgba(205, 168, 105, .3);
+  border-radius: var(--r-m); padding: 6px; min-width: 160px;
+  box-shadow: var(--shadow-2); z-index: 80;
+}
+.desk-nav .nav-drop.open .drop-menu { display: flex; flex-direction: column; }
+.desk-nav .nav-drop .drop-menu a {
+  color: #e8e4d8; text-decoration: none; font-size: var(--fs-s);
+  padding: 9px 14px; border-radius: var(--r-s);
+}
+.desk-nav .nav-drop .drop-menu a:hover { background: rgba(255,255,255,.08); color: #fff; }
+.desk-nav .nav-drop .drop-menu a.active {
+  color: var(--gold-light, #e6cba0); background: rgba(205, 168, 105, .14);
+}
+
+/* 桌面导航不裁切下拉菜单（overflow-x:auto 会连带 Y 轴裁切绝对定位子元素） */
+@media (min-width: 760px) {
+  .topbar nav { overflow: visible !important; }
+}

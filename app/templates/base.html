@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{{ site.name or '钱币博物馆' }} · 典藏数字化管理</title>
-<link rel="stylesheet" href="/static/app.css?v=0.10.1">
+<link rel="stylesheet" href="/static/app.css?v=0.10.1c">
 <meta name="theme-color" content="#1a2422">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" href="/icon-192.png">
@@ -29,18 +29,25 @@
     <nav id="topNav" class="desk-nav">
       {% if user %}
       <a href="/dashboard" data-nav="/dashboard">🏠 工作台</a>
+      <span class="nav-div"></span>
       <a href="/capture" data-nav="/capture">📷 采集</a>
       <a href="/batch" data-nav="/batch">⚡ 批量</a>
-      <a href="/items" data-nav="/items">🏛 藏品</a>
       {% if user.role in ('admin', 'staff') %}<a href="/inventory" data-nav="/inventory">📋 盘点</a>{% endif %}
+      <span class="nav-div"></span>
+      <a href="/items" data-nav="/items">🏛 藏品总库</a>
+      <a href="/locations" data-nav="/locations">🗺 库位平面图</a>
       {% if user.role == 'admin' %}
       <span class="nav-div"></span>
-      <a href="/locations" data-nav="/locations">库位</a>
-      <a href="/checkup" data-nav="/checkup">体检</a>
-      <a href="/dict" data-nav="/dict">字典</a>
-      <a href="/logs" data-nav="/logs">日志</a>
-      <a href="/users" data-nav="/users">用户</a>
-      <a href="/settings" data-nav="/settings">设置</a>
+      <div class="nav-drop" id="adminDrop">
+        <button type="button" aria-haspopup="true">⚙️ 管理 <span class="caret">▾</span></button>
+        <div class="drop-menu">
+          <a href="/checkup" data-nav="/checkup">🩺 档案体检</a>
+          <a href="/dict" data-nav="/dict">📖 字典管理</a>
+          <a href="/logs" data-nav="/logs">📜 操作日志</a>
+          <a href="/users" data-nav="/users">👥 用户</a>
+          <a href="/settings" data-nav="/settings">⚙️ 站点设置</a>
+        </div>
+      </div>
       {% endif %}
       <span class="who">{{ {'admin':'管理员','staff':'录入员','viewer':'访客'}[user.role] }} · {{ user.username }}</span>
       <a class="out" href="#" onclick="fetch('/api/logout',{method:'POST'}).finally(()=>location='/login')">退出</a>
@@ -103,8 +110,25 @@
     const target = a.getAttribute('data-nav');
     if (path === target || (target !== '/' && path.startsWith(target + '/'))) {
       a.classList.add('active');
+      const drop = a.closest('.nav-drop');
+      if (drop) drop.querySelector('button')?.classList.add('active');
     }
   });
+  // 管理 ▾ 下拉：点击切换，点外部 / Esc 关闭
+  const adminDrop = document.getElementById('adminDrop');
+  if (adminDrop) {
+    const btn = adminDrop.querySelector('button');
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      adminDrop.classList.toggle('open');
+    });
+    document.addEventListener('click', e => {
+      if (!adminDrop.contains(e.target)) adminDrop.classList.remove('open');
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') adminDrop.classList.remove('open');
+    });
+  }
   const sheet = document.getElementById('mobileSheet');
   const more = document.getElementById('dockMore');
   if (more && sheet) {
