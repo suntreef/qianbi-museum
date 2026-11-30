@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{{ site.name or '钱币博物馆' }} · 典藏数字化管理</title>
-<link rel="stylesheet" href="/static/app.css?v=0.13.0">
+<link rel="stylesheet" href="/static/app.css?v=0.13.2">
 <meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" href="/icon-192.png">
@@ -54,21 +54,27 @@
   <symbol id="i-up" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><line x1="4" x2="20" y1="7" y2="7"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="17" y2="17"/></symbol>
+  <symbol id="i-home-f" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M11.3 2.6a1 1 0 0 1 1.4 0l8.6 7.6a1 1 0 0 1 .3.7V20a2 2 0 0 1-2 2h-4.6v-6.2a1 1 0 0 0-1-1h-3.9a1 1 0 0 0-1 1V22H4.4a2 2 0 0 1-2-2v-9.1a1 1 0 0 1 .3-.7z"/></symbol>
+  <symbol id="i-coins-f" viewBox="0 0 24 24"><circle cx="8.5" cy="8.5" r="6.5" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" d="M15.2 10.4a6.5 6.5 0 1 1-4.7 8.9 8.5 8.5 0 0 0 4.7-8.9z"/></symbol>
+  <symbol id="i-camera-f" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M14.6 3.6a1 1 0 0 0-.84-.6H9.9a1 1 0 0 0-.83.45L7.8 6H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.5zM12 17a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm0-2a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></symbol>
+  <symbol id="i-clipboard-f" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M9 2h6a1 1 0 0 1 1 1v1h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2V3a1 1 0 0 1 1-1zm-1 9h8v1.6H8V11zm0 4.4h8V17H8v-1.6z"/></symbol>
+  <symbol id="i-user-f" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 12.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM4 20.8A8 8 0 0 1 12 14a8 8 0 0 1 8 6.8.9.9 0 0 1-.9 1.2H4.9a.9.9 0 0 1-.9-1.2z"/></symbol>
 </svg>
 
 {% set path = request.url.path %}
 <main>{% block content %}{% endblock %}</main>
 
 {% if user %}
-<!-- 底部五 Tab 主导航（国博 App 式：首页 / 藏品 / 采集 / 盘点 / 我的） -->
+<!-- 底部五 Tab 主导航（国博 App 式：首页 / 藏品 / 采集 / 盘点 / 我的，激活实心红图标） -->
 <nav class="tabbar" id="tabbar" aria-label="主导航">
-  <a href="/dashboard" data-nav="/dashboard"><svg class="ic"><use href="#i-home"/></svg><span>首页</span></a>
-  <a href="/items" data-nav="/items"><svg class="ic"><use href="#i-coins"/></svg><span>藏品</span></a>
+  <a href="/dashboard" data-nav="/dashboard"><svg class="ic ic-line"><use href="#i-home"/></svg><svg class="ic ic-fill"><use href="#i-home-f"/></svg><span>首页</span></a>
+  <a href="/items" data-nav="/items"><svg class="ic ic-line"><use href="#i-coins"/></svg><svg class="ic ic-fill"><use href="#i-coins-f"/></svg><span>藏品</span></a>
   {% if user.role in ('admin', 'staff') %}
-  <a href="/capture" data-nav="/capture"><svg class="ic"><use href="#i-camera"/></svg><span>采集</span></a>
-  <a href="/inventory" data-nav="/inventory"><svg class="ic"><use href="#i-clipboard"/></svg><span>盘点</span></a>
+  <a href="/capture" data-nav="/capture"><svg class="ic ic-line"><use href="#i-camera"/></svg><svg class="ic ic-fill"><use href="#i-camera-f"/></svg><span>采集</span></a>
+  <a href="/inventory" data-nav="/inventory"><svg class="ic ic-line"><use href="#i-clipboard"/></svg><svg class="ic ic-fill"><use href="#i-clipboard-f"/></svg><span>盘点</span></a>
   {% endif %}
-  <a href="/my" data-nav="/my"><svg class="ic"><use href="#i-user"/></svg><span>我的</span></a>
+  <a href="/my" data-nav="/my"><svg class="ic ic-line"><use href="#i-user"/></svg><svg class="ic ic-fill"><use href="#i-user-f"/></svg><span>我的</span></a>
 </nav>
 {% endif %}
 

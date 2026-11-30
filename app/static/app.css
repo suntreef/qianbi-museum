@@ -122,28 +122,31 @@ body:has(.fab-bar) main { padding-bottom:
 .empty { text-align: center; color: var(--ink-3);
   padding: var(--sp-6) 0; font-size: var(--fs-m); }
 
-/* ============ 分类 Tab 条（藏品页：全部/纸币/银元…） ============ */
+/* ============ 分类 Tab 条（藏品页：全部/纸币/银元…，≡ 固定右端） ============ */
+.cat-wrap { display: flex; align-items: center;
+  border-bottom: 1px solid var(--hair);
+  margin: 0 0 var(--sp-3); }
 .cat-tabs { display: flex; align-items: center; gap: 26px;
   overflow-x: auto; scrollbar-width: none;
-  padding: 2px 2px 0; margin: 0 0 var(--sp-3);
-  border-bottom: 1px solid var(--hair); }
+  flex: 1; min-width: 0;
+  padding: 2px 2px 0; }
 .cat-tabs::-webkit-scrollbar { display: none; }
 .cat-tab { position: relative; flex-shrink: 0;
   padding: 9px 2px 12px; border: none; background: transparent;
-  font-family: var(--serif); font-size: 16px; font-weight: 600;
-  color: var(--ink-3); cursor: pointer; white-space: nowrap;
+  font-family: var(--serif); font-size: 17px; font-weight: 600;
+  color: #57524b; cursor: pointer; white-space: nowrap;
   transition: color var(--dur-fast, 140ms); }
 .cat-tab.active { color: var(--ink); font-weight: 800; }
 .cat-tab.active::after { content: ""; position: absolute;
   left: 50%; transform: translateX(-50%); bottom: 6px;
   width: 26px; height: 3px; border-radius: 2px;
   background: var(--brand); }
-.cat-tabs .cat-more { flex-shrink: 0; margin-left: auto;
-  width: 34px; height: 34px; border: none; border-radius: 8px;
+.cat-more { flex-shrink: 0;
+  width: 36px; height: 36px; border: none; border-radius: 8px;
   background: transparent; color: var(--ink); cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; }
-.cat-tabs .cat-more:hover { background: rgba(0, 0, 0, .05); }
-.cat-tabs .cat-more svg.ic { width: 20px; height: 20px;
+.cat-more:hover { background: rgba(0, 0, 0, .05); }
+.cat-more svg.ic { width: 21px; height: 21px;
   stroke-width: 1.8; }
 /* Tab 条展开的筛选区 */
 .cat-drawer { background: var(--card); border: 1px solid var(--line);
@@ -169,7 +172,11 @@ body:has(.fab-bar) main { padding-bottom:
 }
 .tabbar a svg.ic, .tabbar button svg.ic { width: 22px; height: 22px;
   stroke-width: 1.8; }
+/* 国博式激活态：实心红图标替换线性图标 */
+.tabbar .ic-fill { display: none; }
 .tabbar a.active { color: var(--brand); font-weight: 700; }
+.tabbar a.active .ic-fill { display: block; }
+.tabbar a.active .ic-line { display: none; }
 .tabbar a:active { transform: scale(.94); }
 @media (min-width: 900px) {
   .tabbar { max-width: 560px; left: 50%; transform: translateX(-50%);
@@ -401,7 +408,7 @@ tr.rowlink { cursor: pointer; }
 .item-card { position: relative; }
 .item-card .thumb, .item-card .stage {
   display: flex; align-items: center; justify-content: center;
-  background: #f7f5f1;
+  background: #ffffff;
   border-bottom: 1px solid var(--hair);
   padding: var(--sp-3);
   aspect-ratio: 1 / 1;
@@ -419,11 +426,13 @@ tr.rowlink { cursor: pointer; }
 .item-card .thumb-empty small { font-size: var(--fs-xs);
   color: var(--ink-3); }
 .item-card .thumb-badges, .item-card .stage-badges {
-  position: absolute; top: 10px; left: 10px;
-  display: flex; gap: 6px; pointer-events: none; flex-wrap: wrap; }
+  position: absolute; top: 8px; left: 8px;
+  display: flex; gap: 5px; pointer-events: none; flex-wrap: wrap; }
+.item-card .stage-badges .chip { font-size: 11px; padding: 2px 8px;
+  box-shadow: 0 1px 4px rgba(33, 29, 24, .12); }
 .item-card .body { padding: var(--sp-3) var(--sp-3) var(--sp-4);
   display: flex; flex-direction: column; flex: 1; }
-.item-card h3 { font-family: var(--serif); font-size: 15px;
+.item-card h3 { font-family: var(--serif); font-size: 16px;
   font-weight: 800; line-height: 1.45; margin: 0 0 4px;
   letter-spacing: .2px;
   display: -webkit-box; -webkit-line-clamp: 1;
@@ -432,7 +441,7 @@ tr.rowlink { cursor: pointer; }
   color: var(--ink-3); }
 .card-meta { font-size: var(--fs-xs); color: var(--ink-2);
   margin-top: auto; padding-top: 10px;
-  border-top: 1px dashed var(--line);
+  border-top: 1px solid var(--hair);
   display: flex; flex-wrap: wrap; justify-content: space-between;
   gap: 6px; align-items: center; }
 .card-price { font-family: var(--mono); font-weight: 700;

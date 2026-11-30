@@ -16,11 +16,13 @@
   </div>
 </div>
 
-<!-- 分类 Tab 条（国博馆藏精品式：全部/纸币/银元/铜钱…，激活红短线） -->
-<div class="cat-tabs" id="catTabs">
-  <button class="cat-tab active" data-cat="">全部</button>
-  <!-- 品类 Tab 由 JS 按字典填充 -->
-  <button class="cat-more" id="dimsToggle" aria-label="更多筛选"><svg class="ic"><use href="#i-more"/></svg></button>
+<!-- 分类 Tab 条（国博馆藏精品式：全部/纸币/银元/铜钱…，激活红短线，≡ 固定右端） -->
+<div class="cat-wrap">
+  <div class="cat-tabs" id="catTabs">
+    <button class="cat-tab active" data-cat="">全部</button>
+    <!-- 品类 Tab 由 JS 按字典填充 -->
+  </div>
+  <button class="cat-more" id="dimsToggle" aria-label="更多筛选"><svg class="ic"><use href="#i-menu"/></svg></button>
 </div>
 
 <!-- 点放大镜展开的搜索行 -->
@@ -175,12 +177,11 @@ async function buildCatTabs(){
   const r = await fetch('/api/dict/category');
   if(r.status === 401) return location = '/login';
   const list = await r.json();
-  const more = document.getElementById('dimsToggle');
   for(const d of list){
     const b = document.createElement('button');
     b.className = 'cat-tab'; b.dataset.cat = d.name; b.textContent = d.name;
     b.onclick = () => { fCategory.value = d.name; markCat(); search(0); };
-    $('#catTabs').insertBefore(b, more);
+    $('#catTabs').appendChild(b);
   }
   fCategory.querySelector('option').after(...list.map(d => {
     const op = document.createElement('option');
