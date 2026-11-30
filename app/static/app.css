@@ -369,6 +369,7 @@ th { text-align: left; padding: 11px var(--sp-3);
   background: var(--bg); white-space: nowrap; }
 td { padding: var(--sp-3); border-bottom: 1px solid var(--line);
   vertical-align: middle; }
+td:first-child { white-space: nowrap; }
 tbody tr:last-child td { border-bottom: none; }
 tbody tr:hover { background: var(--bg); }
 tbody tr:active { background: var(--brand-soft); }
@@ -474,6 +475,11 @@ tr.rowlink { cursor: pointer; }
 .fab-bar .btn-hero { flex: 1; }
 .fab-bar .input { flex: 1; border-color: var(--line-strong);
   box-shadow: var(--shadow-2); }
+/* 桌面端操作条收进内容栏宽度，不再横跨整屏 */
+@media (min-width: 900px) {
+  .fab-bar { left: 50%; right: auto; transform: translateX(-50%);
+    width: 100%; max-width: 1020px; }
+}
 
 /* ============ 藏品详情：枣红头 + 白色内容板上叠 ============ */
 .nmc-hero {
@@ -697,6 +703,9 @@ tr.rowlink { cursor: pointer; }
   .filters.addrow { flex-direction: column; align-items: stretch; }
   .filters.addrow .input { width: 100% !important; flex: 1 1 auto; }
   .filters.addrow .btn { width: 100%; }
+  /* 筛选面板手机端同样全宽堆叠 */
+  .filter-panel .filters .input { flex: 1 1 100%; }
+  .filter-panel .filters .input.num-w { flex: 1 1 45%; }
   /* 表格手机端紧凑一点，配合 tblwrap 横滑 */
   table { font-size: var(--fs-xs); }
   th { padding: 9px 10px; }
