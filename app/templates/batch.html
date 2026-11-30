@@ -1,8 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="page-head"><h2>批量识别</h2><p class="sub">存量录入利器：一次选 ≤60 张评级标签照片上传，关掉手机，
-NAS 后台限速慢慢识别（约 4~5 秒/张）。回来在这里看进度，
-完成后到「藏品 → 状态筛选：草稿」逐件核对入库。</p></div>
+<div class="page-head">
+  <div class="page-head-left">
+    <h2>批量识别</h2>
+    <p class="sub">一次选 ≤60 张评级标签照片上传，关掉手机后台慢慢识别（约 4~5 秒/张），完成后去草稿逐件核对入库。</p>
+  </div>
+</div>
 <section class="filters addrow">
   <label class="btn primary block" style="cursor:pointer"><svg class="ic"><use href="#i-up"/></svg>选择照片上传（≤60张/次）
     <input type="file" accept="image/*" multiple hidden id="fileInput">

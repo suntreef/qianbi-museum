@@ -1,7 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="page-head"><h2>盘点</h2><p class="sub">选一个库位开始盘点：逐件输入或扫码枪扫「内部编号 / 评级编号」，
-系统实时核对在场情况。结束后给出差异报告（账有实无 / 位置不符），可一键归位。</p></div>
+<div class="page-head">
+  <div class="page-head-left">
+    <h2>盘点</h2>
+    <p class="sub">选库位开始盘点：逐件扫「内部编号 / 评级编号」实时核对，结束后出差异报告，可一键归位。</p>
+  </div>
+</div>
 <section class="filters">
   <select class="input grow" id="loc"><option value="">— 选择库位（可选：全部在库藏品）—</option></select>
   <button class="btn primary" id="startBtn">开始盘点</button>

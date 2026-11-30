@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="page-head">
-  <h2>库位与场馆平面图</h2>
-  <p class="sub">平面格式图按编号展示所有展柜（C01/C02…），点击柜子下钻层与盒，直达藏品。
-  层与盒的建议命名：「第1层」「钱币盒A」——编号体系 + 平面图双重定位。</p>
+  <div class="page-head-left">
+    <h2>库位平面图</h2>
+    <p class="sub">按编号展示所有展柜（C01/C02…），点击柜子下钻层与盒，直达藏品。</p>
+  </div>
 </div>
 
 <!-- 场馆平面格式图 -->
@@ -36,16 +37,18 @@
 
 <div class="card">
   <div class="card-head"><span><svg class="ic"><use href="#i-plus"/></svg>添加库位</span></div>
-  <div class="filters">
+  <div class="filters addrow">
     <select id="parentId" class="input"><option value="">（作为顶层展柜）</option></select>
     <input id="name" class="input grow" placeholder="名称，如 一号展柜 / 第2层 / 钱币盒A">
     <input id="code" class="input" placeholder="编号（留空自动 C01…）" style="width:150px">
     <button class="btn primary" id="addBtn"><svg class="ic"><use href="#i-plus"/></svg>添加</button>
   </div>
+  <div class="tblwrap">
   <table>
     <thead><tr><th>名称</th><th>编号</th><th>上级</th><th>藏品数</th><th>操作</th></tr></thead>
     <tbody id="treeBody"></tbody>
   </table>
+  </div>
 </div>
 
 <script>

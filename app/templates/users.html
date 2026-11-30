@@ -1,7 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="page-head"><h2>用户管理</h2><p class="sub">角色说明：<b>管理员</b>=全部权限（价格、导出、删除、字典、用户）；
-<b>录入</b>=拍照录入、改藏品信息（看不到价格和估值）；<b>只读</b>=仅浏览（看不到价格）。</p></div>
+<div class="page-head">
+  <div class="page-head-left">
+    <h2>用户管理</h2>
+    <p class="sub">管理员=全部权限；录入=拍照录入改档案（看不到价格）；只读=仅浏览。</p>
+  </div>
+</div>
 <div class="filters addrow">
   <input class="input" id="username" placeholder="用户名" style="width:150px">
   <input class="input" id="password" placeholder="初始口令" style="width:150px">
@@ -12,10 +16,12 @@
   </select>
   <button class="btn primary" id="addBtn"><svg class="ic"><use href="#i-plus"/></svg>添加用户</button>
 </div>
+<div class="tblwrap">
 <table id="tbl">
   <thead><tr><th>用户名</th><th>角色</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
   <tbody></tbody>
 </table>
+</div>
 
 <script>
 const $ = s => document.querySelector(s);

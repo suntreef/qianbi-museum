@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="page-head"><h2>字典管理</h2><p class="sub">机构、券种、印刷厂等下拉选项在这里维护。遇到新的评级公司、银行、印厂，加一条即可，不用改代码。「cert_domain」类型用于登记评级公司证书页域名（名称=域名，别名=公司名）。</p></div>
+<div class="page-head">
+  <div class="page-head-left">
+    <h2>字典管理</h2>
+    <p class="sub">机构、券种、印刷厂等下拉选项在这里维护，遇到新公司加一条即可。「证书域名」类型登记评级公司证书页域名。</p>
+  </div>
+</div>
 <section class="filters">
   <select class="input" id="typeFilter">
     <option value="">全部类型</option>
@@ -26,10 +31,12 @@
   <input class="input num-w" id="addSort" type="number" value="50" title="排序">
   <button class="btn primary" id="addBtn"><svg class="ic"><use href="#i-plus"/></svg>添加</button>
 </div>
+<div class="tblwrap">
 <table id="tbl">
   <thead><tr><th>类型</th><th>名称</th><th>编码</th><th>别名</th><th>排序</th><th></th></tr></thead>
   <tbody></tbody>
 </table>
+</div>
 
 <script>
 const $ = s => document.querySelector(s);

@@ -693,6 +693,14 @@ tr.rowlink { cursor: pointer; }
   .page-head h2 { font-size: 26px; }
   /* 手机端页头只留大标题与放大镜，管理按钮收进「我的」页 */
   .page-actions .btn.sm { display: none; }
+  /* 添加表单手机端纵向堆叠，不再挤压换行 */
+  .filters.addrow { flex-direction: column; align-items: stretch; }
+  .filters.addrow .input { width: 100% !important; flex: 1 1 auto; }
+  .filters.addrow .btn { width: 100%; }
+  /* 表格手机端紧凑一点，配合 tblwrap 横滑 */
+  table { font-size: var(--fs-xs); }
+  th { padding: 9px 10px; }
+  td { padding: 10px; }
   .nmc-hero { margin: calc(-1 * var(--sp-3)) calc(-1 * var(--sp-3)) 0;
     padding: var(--sp-4) var(--sp-4) calc(var(--sp-4) + 22px); }
   .grid2, .grid3 { grid-template-columns: 1fr; }
