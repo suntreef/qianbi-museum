@@ -149,11 +149,11 @@
     </div>
 
     <div class="card" id="introCard">
-      <div class="card-head">
-        <span><svg class="ic"><use href="#i-volume"/></svg>展品解说词 · 入库自动生成</span>
-        <span class="hint" id="introSrc"></span>
+      <div class="card-head compact">
+        <span><svg class="ic"><use href="#i-volume"/></svg>展品解说词</span>
+        <span class="hint" id="introSrc">自动生成 · 可编辑</span>
       </div>
-      <textarea id="introText" rows="6" class="input" placeholder="入库时系统已自动撰写解说词，可直接修改后保存…"></textarea>
+      <textarea id="introText" rows="6" class="input" placeholder="入库自动生成，可直接修改…"></textarea>
       <div class="btns">
         <button class="btn" id="genIntro"><svg class="ic"><use href="#i-spark"/></svg>重新生成介绍</button>
         <select id="voice" class="input" style="width:auto;flex:0 0 auto">
@@ -164,7 +164,7 @@
         <button class="btn primary" id="genTts"><svg class="ic"><use href="#i-volume"/></svg>合成语音</button>
       </div>
       <audio id="introAudio" controls style="width:100%;margin-top:12px"></audio>
-      <p class="hint" style="margin:8px 0 0">首次入库即自动撰写（配大模型 Key 为 AI 生成，未配则内置知识库生成），可手改后保存，无需手动点生成；语音存入档案后，观众扫码即可收听。</p>
+      <p class="hint" style="margin:8px 0 0">修改后点「保存修改」生效；语音合成后观众扫码可收听。</p>
     </div>
 
     {% if user and user.role in ('admin', 'staff') %}
@@ -200,6 +200,7 @@
 
 <script>
 const ID = {{ item_id }};
+const PUB_TOKEN = {{ (pub_token | default('')) | tojson }};
 const $ = s => document.querySelector(s);
 const STATUS = {draft:'草稿', in_stock:'在库', reviewing:'送评中', exhibited:'展出中',
   lent:'借出', consigned:'寄售', sold:'已售', lost:'丢失', retired:'注销'};
@@ -253,8 +254,10 @@ async function buildForm(d){
   $('#meta').textContent = `录入：${d.created_at||''} · 更新：${d.updated_at||''}` + (d.cert_url ? ` · 官网证书已关联` : '');
   // 公开导览页链接（真实路由：/pub/item/{馆内编号}）
   const pubLink = document.getElementById('pubLink');
-  if(pubLink && d.item_code){
-    pubLink.href = '/pub/item/' + encodeURIComponent(d.item_code);
+  if(pubLink){
+    const code = d.item_code || d.cert_no || ('id-' + d.id);
+    pubLink.href = '/pub/item/' + encodeURIComponent(code) +
+                   (PUB_TOKEN ? '?t=' + encodeURIComponent(PUB_TOKEN) : '');
     pubLink.hidden = false;
   }
   const grid = $('#grid');
@@ -309,7 +312,7 @@ async function buildForm(d){
   }
   if(d.intro_text) $('#introText').value = d.intro_text;
   if(d.intro_audio_url) $('#introAudio').src = d.intro_audio_url;
-  if(d.intro_text) $('#introSrc').textContent = '入库已自动生成 · 可手改后保存';
+  if(d.intro_text) $('#introSrc').textContent = '自动生成 · 可编辑';
 
   const attRow = document.getElementById('attRow');
   if(attRow){
@@ -502,7 +505,7 @@ $('#genIntro').onclick = async () => {
   const d = await j(`/api/items/${ID}/intro/generate`, {method:'POST'});
   if(d && d.ok){
     $('#introText').value = d.text;
-    $('#introSrc').textContent = d.source + '（可手改后保存）';
+    $('#introSrc').textContent = d.source + ' · 可编辑';
     if(typeof feedback === 'function') feedback(true);
   } else if(d) {
     if(typeof feedback === 'function') feedback(false);

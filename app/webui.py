@@ -105,7 +105,8 @@ def my_page(request: Request):
 def item_detail_page(item_id: int, request: Request):
     if not _authed(request):
         return RedirectResponse("/login", 303)
-    return templates.TemplateResponse(request, "item_detail.html", _ctx(request, item_id=item_id))
+    return templates.TemplateResponse(request, "item_detail.html",
+                                      _ctx(request, item_id=item_id, pub_token=PUB_TOKEN))
 
 
 @router.get("/items/{item_id}/print")
@@ -169,7 +170,8 @@ def logs_page(request: Request):
 def item_tag_page(item_id: int, request: Request):
     if not _authed(request):
         return RedirectResponse("/login", 303)
-    return templates.TemplateResponse(request, "item_tag.html", _ctx(request, item_id=item_id))
+    return templates.TemplateResponse(request, "item_tag.html",
+                                      _ctx(request, item_id=item_id, pub_token=PUB_TOKEN))
 
 
 @router.get("/pub/item/{code}")

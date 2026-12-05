@@ -120,7 +120,8 @@ const FIELDS = [["category","品类"],["series","系列"],["dynasty","朝代"],[
   ["denomination","面值"],["variety","版别"],["material","材质"],["year_text","纪年"],
   ["region","地域"],["grade_co","评级公司"],["grade_raw","品相"],
   ["level","等级"],["catalog_ref","目录号"],["cert_no","评级编号"]];
-fetch('/api/pub/item/' + encodeURIComponent('{{ code }}')).then(r => {
+// 透传 ?t=导览口令：设了 PUB_TOKEN 时公开接口也要求带上，否则会误报「未找到」
+fetch('/api/pub/item/' + encodeURIComponent('{{ code }}') + location.search).then(r => {
   if(!r.ok) throw 0;
   return r.json();
 }).then(d => {
@@ -212,7 +213,7 @@ fetch('/api/pub/item/' + encodeURIComponent('{{ code }}')).then(r => {
   lb.addEventListener('dblclick', () => { scale = 1; img.style.transform = ''; });
 }).catch(() => {
   document.getElementById('main').innerHTML =
-    '<p class="empty">未找到该藏品，请核对展签上的二维码。</p>';
+    '<p class="empty">未找到该藏品，请核对展签二维码；若启用了导览口令，请确认二维码链接带有口令参数。</p>';
 });
 </script>
 </body>

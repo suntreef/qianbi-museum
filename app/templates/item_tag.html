@@ -14,6 +14,14 @@
   .noprint button{min-height:40px;padding:0 18px;border:0;border-radius:10px;
     background:#2c5f52;color:#fff;font-size:14px;font-weight:600;cursor:pointer}
   .noprint a{color:#2c5f52;font-size:14px;font-weight:600}
+  .noprint .row{display:flex;gap:8px;align-items:center;width:100%;flex-wrap:wrap}
+  .noprint .row label{font-size:13px;color:#4a514b;white-space:nowrap}
+  .noprint input{min-height:38px;padding:0 12px;border:1px solid var(--line);
+    border-radius:10px;font-size:13px;min-width:240px;flex:1;background:#fff;color:var(--ink)}
+  .qr-url{width:100%;font-size:11px;color:var(--muted);word-break:break-all;
+    line-height:1.6;font-family:Consolas,"SF Mono",monospace;margin-top:2px}
+  .qr-warn{width:100%;font-size:12px;line-height:1.7;color:#7a5a20;
+    background:#faf0d7;border:1px solid #e6d2a2;border-radius:8px;padding:8px 12px}
 
   .tag{position:relative;display:grid;grid-template-columns:128px 1fr 116px;gap:20px;
     align-items:center;background:#fff;border:1px solid var(--line);border-radius:18px;
@@ -57,40 +65,88 @@
 <div class="noprint">
   <button onclick="window.print()">🖨 打印展签（扫码即看导览页）</button>
   <a href="/items/{{ item_id }}">← 返回档案</a>
+  <div class="row">
+    <label for="qrBase">导览地址</label>
+    <input id="qrBase" type="text" spellcheck="false"
+      placeholder="默认当前地址；手机扫码请填 NAS 内网 IP 或域名">
+    <small style="font-size:11px;color:var(--muted)">改动后二维码自动重生成</small>
+  </div>
+  <div class="qr-url" id="qrUrlText">二维码生成中…</div>
+  <div class="qr-warn" id="qrWarn" hidden></div>
 </div>
 <div class="tag" id="tag"></div>
-<p class="hint">提示：二维码指向馆内导览页，观众手机需与 NAS 在同一网络（或经组网工具）才能打开。</p>
+<p class="hint">提示：二维码指向馆内导览页，观众手机需与 NAS 在同一网络（或经组网工具）才能打开；如设置了导览口令，二维码会自动带上口令参数。</p>
 </div>
 
 <script>
 const ID = {{ item_id }};
 const SITE = {{ site.name | tojson }};
-fetch('/api/items/' + ID).then(r => r.json()).then(d => {
-  const esc = s => String(s ?? '').replace(/[&<>"']/g,
-    c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const qrUrl = location.origin + '/pub/item/' + encodeURIComponent(d.item_code);
+const PUB_TOKEN = {{ (pub_token | default('')) | tojson }};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let DATA = null;
+$('#qrBase').value = location.origin;
+
+// 导览口令由服务端注入：设了 PUB_TOKEN 时二维码链接必须带 ?t=，
+// 否则游客页会重定向登录、公开接口返回 404，表现为「未找到该藏品」。
+const PUB_QUERY = PUB_TOKEN ? '?t=' + encodeURIComponent(PUB_TOKEN) : '';
+
+function currentBase(){
+  return ($('#qrBase').value || '').trim().replace(/\/+$/, '') || location.origin;
+}
+function pubCode(d){
+  // item_code 可能为空（草稿 / 未确认入库），逐级回退，二维码永不指向空编号
+  return d.item_code || d.cert_no || ('id-' + d.id);
+}
+function renderTag(d){
+  const code = pubCode(d);
+  const qrUrl = currentBase() + '/pub/item/' + encodeURIComponent(code) + PUB_QUERY;
   const photo = (d.photos || []).find(p => p.origin === 'archive' && p.shot_type === 'front')
              || (d.photos || []).find(p => p.origin === 'archive') || (d.photos || [])[0];
   const meta = [d.dynasty, d.bank, d.note_type, d.era, d.denomination,
                 d.year_text, d.grade_co && (d.grade_co + ' ' + (d.grade_raw||''))]
     .filter(Boolean).map(s => esc(String(s))).join(' · ');
-  document.getElementById('tag').innerHTML = `
+  $('#tag').innerHTML = `
     <div class="qr-box">
       <img src="/api/qr?text=${encodeURIComponent(qrUrl)}" alt="导览二维码">
       <small>扫码看高清影像<br>与语音讲解</small>
     </div>
     <div class="info">
       <h2>${esc(d.name || '未命名藏品')}</h2>
-      <div class="code">${esc(d.item_code || '')}</div>
+      <div class="code">${esc(d.item_code || ('档案 #' + d.id))}</div>
       <div class="rule"></div>
       <div class="meta">${meta || '—'}</div>
       ${d.level ? `<span class="level">${esc(d.level)}</span>` : ''}
     </div>
     <div class="photo-box">${photo ? `<img src="${photo.url}" alt="藏品影像">` : ''}</div>
     <div class="tag-foot" style="grid-column:1/-1">
-      <span>${esc(SITE)} · 数字典藏</span><span>馆内编号 ${esc(d.item_code || '')}</span>
+      <span>${esc(SITE)} · 数字典藏</span><span>馆内编号 ${esc(d.item_code || ('#' + d.id))}</span>
     </div>`;
-  document.title = '展签 ' + (d.item_code || '');
+  $('#qrUrlText').textContent = '二维码内容：' + qrUrl;
+  const warn = $('#qrWarn');
+  if(!d.item_code){
+    warn.hidden = false;
+    warn.textContent = '这件藏品还没有馆内编号（多为草稿状态），二维码已改用档案 ID #' + d.id +
+      ' 定位，扫码仍可正常打开。建议先在档案页确认入库生成编号，再重新打印展签。';
+  } else {
+    warn.hidden = true;
+  }
+  document.title = '展签 ' + (d.item_code || ('#' + d.id));
+}
+$('#qrBase').addEventListener('input', () => { if(DATA) renderTag(DATA); });
+$('#qrBase').addEventListener('change', () => { if(DATA) renderTag(DATA); });
+
+fetch('/api/items/' + ID).then(r => {
+  if(!r.ok) throw 0;
+  return r.json();
+}).then(d => {
+  DATA = d;
+  renderTag(d);
+}).catch(() => {
+  $('#tag').innerHTML = '<div class="info"><h2>读取藏品失败</h2></div>';
+  $('#qrUrlText').textContent = '请返回档案页重试';
 });
 </script>
 </body>

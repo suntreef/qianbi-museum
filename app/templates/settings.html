@@ -3,7 +3,7 @@
 <div class="page-head">
   <div class="page-head-left">
     <h2>站点设置</h2>
-    <p class="sub">馆名与 LOGO 在这里自定义，改动即刻全站生效。</p>
+    <p class="sub">馆名、AI 接入与历史档案整理。</p>
   </div>
 </div>
 
@@ -26,6 +26,75 @@
   <p class="hint" id="state"></p>
 </div>
 
+<!-- AI 接入：网页内配置，写入 setting 表并立即生效，重启不丢 -->
+<div class="card" id="aiCard">
+  <div class="card-head">
+    <span><svg class="ic"><use href="#i-spark"/></svg>AI 接入</span>
+    <span class="hint" id="aiState">读取中…</span>
+  </div>
+  <p class="hint" style="margin:0 0 12px">
+    不配置也能用：入库解说词由内置知识库自动生成，零费用、离线可用。配置大模型 Key 后，
+    解说词与证书识别改用 AI 增强。配置保存在数据库，重启不丢失，优先于 compose 环境变量。
+  </p>
+  <div class="fieldrow">
+    <label>API Key
+      <input class="input" id="aiKey" type="password" autocomplete="new-password"
+        spellcheck="false" placeholder="填入 API Key">
+    </label>
+    <label>接口地址 Base URL
+      <input class="input" id="aiBase" spellcheck="false">
+    </label>
+    <label>模型 ID
+      <input class="input" id="aiModel" spellcheck="false">
+    </label>
+  </div>
+  <div class="btns" style="flex-wrap:wrap;margin-top:12px">
+    <button class="btn primary" id="aiSave"><svg class="ic"><use href="#i-save"/></svg>保存并启用</button>
+    <button class="btn" id="aiTest">测试连接</button>
+    <button class="mini" id="aiClear">清空 Key</button>
+    <button class="mini" id="aiEnv">改回环境变量</button>
+  </div>
+  <div class="preset-row">
+    <span class="hint" style="margin:0">快捷填入：</span>
+    <button class="mini" type="button" data-preset="zhipu">智谱免费档</button>
+    <button class="mini" type="button" data-preset="doubao">豆包 / 火山方舟</button>
+    <button class="mini" type="button" data-preset="silicon">硅基流动</button>
+    <button class="mini" type="button" data-preset="ollama">本地 Ollama</button>
+  </div>
+  <p class="hint" id="aiMsg" style="margin-top:10px"></p>
+  <div class="ai-note">
+    <b>关于直接用豆包账号登录</b>：豆包 App / 网页版是面向个人的聊天产品，<b>不提供 API Key，无法直接登录到本系统</b>。
+    要用豆包的大模型能力，需到火山引擎「火山方舟」控制台实名认证、开通模型，创建
+    <code>ARK_API_KEY</code> 后填入上方：<br>
+    · 接口地址 <code>https://ark.cn-beijing.volces.com/api/v3</code><br>
+    · 模型 ID 填控制台的 Model ID（如 <code>doubao-seed-2-1-pro-260915</code>）或 <code>ep-</code> 开头的推理接入点 ID，以控制台实际显示为准<br>
+    部分模型对新用户有免费试用额度，但走的是按量计费的开发者账户，不等同于豆包 App 的免费聊天。
+    若想完全免费，用「智谱免费档」快捷填入即可。
+  </div>
+</div>
+
+<!-- 历史档案整理：把新版清洗规则回溯应用到存量数据 -->
+<div class="card" id="reCard">
+  <div class="card-head">
+    <span><svg class="ic"><use href="#i-activity"/></svg>历史档案重新整理</span>
+    <span class="hint" id="reState">未扫描</span>
+  </div>
+  <p class="hint" style="margin:0 0 12px">
+    把「识别文字倒序纠正」「系列自动带出品类 / 朝代」等新规则，回溯应用到<b>已入库的历史档案</b>。
+    只纠正确定为识别错误的文本、只补空字段，不会覆盖人工填写的内容；可重复执行。
+  </p>
+  <div class="check-row">
+    <label><input type="checkbox" id="reFix" checked> 倒序文本转正（备注 / 名称 / 版别等）</label>
+    <label><input type="checkbox" id="reInfer" checked> 系列 → 补品类 / 朝代（仅空值）</label>
+    <label><input type="checkbox" id="reIntro"> 补齐缺失解说词（内置知识库生成，不消耗 AI 额度）</label>
+  </div>
+  <div class="btns" style="margin-top:14px">
+    <button class="btn" id="reScan">扫描待整理</button>
+    <button class="btn primary" id="reRun">一键重新整理</button>
+  </div>
+  <div id="reResult" class="re-result" hidden></div>
+</div>
+
 <div class="card sysinfo">
   <div class="card-head"><span><svg class="ic"><use href="#i-settings"/></svg>系统信息</span></div>
   <div class="sysinfo-grid">
@@ -39,12 +108,16 @@
 
 <script>
 const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function j(url, opt){
   const r = await fetch(url, opt);
   if(r.status===401) return location='/login';
   if(r.status===403){ alert('权限不够'); return null; }
   return r.json();
 }
+
+/* ---------- 馆名 / LOGO ---------- */
 (async () => {
   const d = await j('/api/settings');
   $('#siteName').value = d.site_name;
@@ -69,6 +142,123 @@ $('#logoFile').onchange = async e => {
 $('#delLogo').onclick = async () => {
   const d = await j('/api/settings/logo', {method:'DELETE'});
   if(d && d.ok) location.reload();
+};
+
+/* ---------- AI 接入 ---------- */
+const PRESETS = {
+  zhipu:   ['https://open.bigmodel.cn/api/paas/v4', 'glm-4v-flash'],
+  doubao:  ['https://ark.cn-beijing.volces.com/api/v3', 'doubao-seed-2-1-pro-260915'],
+  silicon: ['https://api.siliconflow.cn/v1', 'Qwen/Qwen2.5-7B-Instruct'],
+  ollama:  ['http://127.0.0.1:11434/v1', 'qwen2.5vl:7b'],
+};
+async function loadAI(){
+  const d = await j('/api/admin/ai-config');
+  if(!d || !d.ok) return;
+  $('#aiBase').value = d.base_url || '';
+  $('#aiModel').value = d.model || '';
+  $('#aiKey').placeholder = d.api_key_masked
+    ? ('当前：' + d.api_key_masked + '（留空即不改）') : '填入 API Key';
+  $('#aiState').textContent = d.enabled
+    ? ('已启用 · 来源：' + d.source) : '未配置 · 走免费本地路径';
+}
+async function saveAI(silent){
+  const body = {api_key: $('#aiKey').value.trim(),
+                base_url: $('#aiBase').value.trim(),
+                model: $('#aiModel').value.trim()};
+  const d = await j('/api/admin/ai-config', {method:'POST',
+    headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  if(d && d.ok){
+    $('#aiKey').value = '';
+    if(!silent) $('#aiMsg').textContent =
+      d.msg + ' · ' + (d.status.enabled ? 'AI 已启用' : '未启用（无 Key，走本地路径）');
+    await loadAI();
+    return true;
+  }
+  $('#aiMsg').textContent = '保存失败';
+  return false;
+}
+$('#aiSave').onclick = () => saveAI(false);
+$('#aiTest').onclick = async () => {
+  $('#aiMsg').textContent = '正在保存并测试连接…';
+  await saveAI(true);
+  const d = await j('/api/admin/ai-config/test', {method:'POST'});
+  $('#aiMsg').textContent = d && d.ok
+    ? ('连接成功，模型回复：' + (d.reply || '正常'))
+    : ('连接失败：' + ((d && d.detail) || '未知错误'));
+};
+$('#aiClear').onclick = async () => {
+  if(!confirm('清空 API Key？系统将回到免费的本地路径。')) return;
+  const d = await j('/api/admin/ai-config', {method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({api_key:'__CLEAR__'})});
+  if(d && d.ok){ $('#aiKey').value=''; await loadAI(); $('#aiMsg').textContent='已清空 Key'; }
+};
+$('#aiEnv').onclick = async () => {
+  if(!confirm('恢复为 docker-compose 环境变量配置？网页保存的配置将不再生效。')) return;
+  const d = await j('/api/admin/ai-config', {method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({use_env:true})});
+  if(d && d.ok){ await loadAI(); $('#aiMsg').textContent = d.msg; }
+};
+document.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => {
+  const p = PRESETS[b.dataset.preset];
+  if(!p) return;
+  $('#aiBase').value = p[0];
+  $('#aiModel').value = p[1];
+  $('#aiMsg').textContent = '已填入「' + b.textContent +
+    '」的地址与模型；还需填入对应 API Key，再点「保存并启用」。';
+});
+loadAI();
+
+/* ---------- 历史档案整理 ---------- */
+function reOpts(){
+  return {fix_text: $('#reFix').checked ? 'true' : 'false',
+          infer: $('#reInfer').checked ? 'true' : 'false',
+          intro: $('#reIntro').checked ? 'true' : 'false'};
+}
+function renderRe(s, applied){
+  const box = $('#reResult');
+  box.hidden = false;
+  const rows = [['扫描藏品', s.total], ['需整理', s.changed_items],
+                ['倒序转正', s.reversed], ['补品类', s.category],
+                ['补朝代', s.dynasty], ['补解说词', s.intro]];
+  let html = '<div class="re-title">' +
+    (applied ? '整理完成（已写入数据库）' : '预检结果（未修改任何数据）') + '</div>';
+  html += '<div class="re-grid">' + rows.map(([k,v]) =>
+    `<div><span>${k}</span><b>${v} 件</b></div>`).join('') + '</div>';
+  if(s.samples && s.samples.length){
+    html += '<div class="hint" style="margin:10px 0 0">示例：' +
+      s.samples.slice(0,8).map(x => esc(x.code)).join('、') +
+      (s.changed_items > s.samples.length ? ' …' : '') + '</div>';
+  }
+  if(applied && !s.changed_items) html +=
+    '<div class="hint" style="margin:10px 0 0">没有需要整理的历史档案，数据已是最新规则。</div>';
+  box.innerHTML = html;
+}
+$('#reScan').onclick = async () => {
+  $('#reState').textContent = '扫描中…';
+  const d = await j('/api/admin/reprocess/preview?' +
+    new URLSearchParams(reOpts()).toString());
+  if(d && d.ok){ $('#reState').textContent = '预检完成'; renderRe(d, false); }
+  else $('#reState').textContent = '扫描失败';
+};
+document.querySelectorAll('.check-row input').forEach(el =>
+  el.addEventListener('change', () => { $('#reResult').hidden = true; }));
+$('#reRun').onclick = async () => {
+  const o = reOpts();
+  if(o.fix_text === 'false' && o.infer === 'false' && o.intro === 'false')
+    return alert('请至少勾选一项整理内容');
+  if(!confirm('将按勾选规则批量整理全部历史档案：只补空值、只纠正识别错误，不覆盖人工填写。确认继续？'))
+    return;
+  $('#reRun').disabled = true;
+  $('#reState').textContent = '整理中…';
+  const d = await j('/api/admin/reprocess', {method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({fix_text:o.fix_text === 'true',
+                          infer:o.infer === 'true', intro:o.intro === 'true'})});
+  $('#reRun').disabled = false;
+  if(d && d.ok){ $('#reState').textContent = '已完成'; renderRe(d, true); }
+  else { $('#reState').textContent = '整理失败'; alert('整理失败，请查看服务日志'); }
 };
 </script>
 {% endblock %}

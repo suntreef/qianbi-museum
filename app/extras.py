@@ -11,12 +11,16 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 from starlette.background import BackgroundTask
 
+from . import config as _config
 from .auth import require_role
 from .config import DATA_DIR, DB_PATH, PHOTO_DIR, PUB_TOKEN
-from .models import get_conn, get_setting
+from .models import get_conn, get_setting, set_setting
+from .services import llm as services_llm
 from .services import photos
+from .services import reprocess as services_reprocess
 
 router = APIRouter(prefix="/api")
 
@@ -217,3 +221,86 @@ def export_all(_: dict = Depends(require_admin)):
         headers={"Content-Disposition":
                 f"attachment; filename=museum_all.zip; filename*=UTF-8''{fname}"},
         background=BackgroundTask(os.unlink, tmp))
+
+
+# ---------- 历史档案重新整理（仅管理员） ----------
+
+class _ReprocessPayload(BaseModel):
+    fix_text: bool = True
+    infer: bool = True
+    intro: bool = False
+
+
+@router.get("/admin/reprocess/preview")
+def reprocess_preview(fix_text: bool = True, infer: bool = True,
+                      intro: bool = False, _: dict = Depends(require_admin)):
+    """只读预检：先告诉管理员有多少件待整理，绝不写库。"""
+    with get_conn() as conn:
+        s = services_reprocess.scan(conn, fix_text=fix_text,
+                                    infer=infer, intro=intro)
+    return {"ok": True, **s}
+
+
+@router.post("/admin/reprocess")
+def reprocess_run(p: _ReprocessPayload, user: dict = Depends(require_admin)):
+    """执行整理：倒序文本转正 / 系列回填品类朝代 / 补缺失解说词。"""
+    with get_conn() as conn:
+        s = services_reprocess.run(conn, fix_text=p.fix_text, infer=p.infer,
+                                   intro=p.intro,
+                                   operator=user.get("username", "admin"))
+    return {"ok": True, **s}
+
+
+# ---------- 网页内 AI 接入配置（仅管理员） ----------
+
+class _AIConfigPayload(BaseModel):
+    api_key: str = ""       # 空 = 保持不变；"__CLEAR__" = 清空 Key
+    base_url: str = ""
+    model: str = ""
+    use_env: bool = False   # 恢复为 docker-compose 环境变量配置
+
+
+@router.get("/admin/ai-config")
+def get_ai_config(_: dict = Depends(require_admin)):
+    return {"ok": True, **services_llm.status()}
+
+
+@router.post("/admin/ai-config")
+def save_ai_config(p: _AIConfigPayload, _: dict = Depends(require_admin)):
+    """保存到 setting 表并立即生效；重启后由 main.lifespan 恢复。"""
+    if p.use_env:
+        set_setting("llm_override", "0")
+        services_llm.clear_override()
+        return {"ok": True, "status": services_llm.status(),
+                "msg": "已恢复为环境变量配置"}
+
+    was_override = get_setting("llm_override", "") == "1"
+    prev_key = (get_setting("llm_api_key", "") if was_override
+                else _config.LLM_API_KEY)
+    prev_base = (get_setting("llm_base_url", "") if was_override
+                 else _config.LLM_BASE_URL)
+    prev_model = (get_setting("llm_model", "") if was_override
+                  else _config.LLM_MODEL)
+
+    if p.api_key == "__CLEAR__":
+        key = ""
+    elif p.api_key.strip():
+        key = p.api_key.strip()
+    else:
+        key = prev_key          # 输入框留空 = 沿用现有 Key（页面只显示掩码）
+    base = p.base_url.strip() or prev_base
+    model = p.model.strip() or prev_model
+
+    set_setting("llm_api_key", key)
+    set_setting("llm_base_url", base)
+    set_setting("llm_model", model)
+    set_setting("llm_override", "1")
+    services_llm.configure(api_key=key, base_url=base, model=model)
+    return {"ok": True, "status": services_llm.status(),
+            "msg": "已保存并立即生效"}
+
+
+@router.post("/admin/ai-config/test")
+def test_ai_config(_: dict = Depends(require_admin)):
+    """用当前生效配置发一次最小请求，验证 Key / 地址 / 模型是否可用。"""
+    return services_llm.test()

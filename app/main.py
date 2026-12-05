@@ -10,9 +10,10 @@ from .api import router as api_router
 from .auth import ensure_default_admin
 from .backup import start_daily
 from .batch import start_worker
-from .config import APP_VERSION, LLM_API_KEY, PHOTO_DIR, STATIC_DIR
+from .config import APP_VERSION, PHOTO_DIR, STATIC_DIR
 from .extras import router as extras_router
 from .seeds.dict_seed import load_seeds
+from .services import llm as services_llm
 from .services import ocr
 from .webui import router as web_router
 
@@ -22,6 +23,7 @@ async def lifespan(_: FastAPI):
     models.init_db()
     load_seeds()
     ensure_default_admin()
+    services_llm.load_from_db()   # 恢复网页内 AI 配置（必须在 init_db 之后）
     start_worker()
     start_daily()
     yield
@@ -93,6 +95,6 @@ def health():
     """部署后先访问这个确认服务正常、API Key 已配置（可选）、OCR 可用。"""
     return {
         "status": "ok",
-        "llm_configured": bool(LLM_API_KEY),
+        "llm_configured": services_llm.is_enabled(),
         "ocr_available": ocr.available(),
     }

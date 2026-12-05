@@ -1214,9 +1214,20 @@ def pub_item(code: str, request: Request):
     if PUB_TOKEN and request.query_params.get("t") != PUB_TOKEN:
         # 配置了导览口令（PUB_TOKEN）时，必须带 ?t=口令 才能访问
         raise HTTPException(404, "未找到该藏品")
+    code = (code or "").strip()
+    if not code:
+        raise HTTPException(404, "未找到该藏品")
     with get_conn() as conn:
-        row = conn.execute("SELECT * FROM item WHERE item_code=?",
-                           (code.strip(),)).fetchone()
+        # 展签二维码在藏品尚无馆内编号（草稿 / 未确认入库）时退化为 id-<数字>，
+        # 保证二维码永远能定位到记录；评级编号也可作为公开标识。
+        row = None
+        if code.lower().startswith("id-") and code[3:].isdigit():
+            row = conn.execute("SELECT * FROM item WHERE id=?",
+                               (int(code[3:]),)).fetchone()
+        if row is None:
+            row = conn.execute(
+                "SELECT * FROM item WHERE item_code=? OR cert_no=? LIMIT 1",
+                (code, code)).fetchone()
         if not row:
             raise HTTPException(404, "未找到该藏品")
         conn.execute("UPDATE item SET pub_views = COALESCE(pub_views,0) + 1 "
