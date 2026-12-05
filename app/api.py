@@ -25,6 +25,7 @@ from starlette.concurrency import run_in_threadpool
 from . import models
 from .services import llm as services_llm
 from .services import intro as services_intro
+from .services import textfix
 from .auth import COOKIE, hash_password, login_user, make_token, require_role
 from .config import APP_VERSION, BATCH_DIR, COOKIE_SECURE, DATA_DIR, PHOTO_DIR, PUB_TOKEN
 from .ingest import attach_photo, confirm_item, create_manual, ingest_label
@@ -911,6 +912,7 @@ async def import_xlsx(file: UploadFile = File(...), user: dict = Depends(require
                     continue
                 fields = {f: parse_val(f, cell(row, cn))
                           for f, cn in EXPORT_COLS if f not in ("status", "item_code")}
+                fields = textfix.clean_fields(fields)
                 name = fields.get("name")
                 if not name:
                     parts = [fields.get("bank"), fields.get("note_type"),
@@ -1136,7 +1138,7 @@ async def intro_tts(item_id: int, payload: Optional[dict] = Body(default={}),
     text = (row["intro_text"] or "").strip()
     if not text:
         raise HTTPException(400, "请先填写或生成介绍文案")
-    text = text[:240]   # 约30秒朗读
+    text = text[:300]   # 详细解说词，朗读约 60 秒
     voice = VOICES.get((payload or {}).get("voice", "xiaoxiao"), VOICES["xiaoxiao"])
     import edge_tts
     d = PHOTO_DIR / str(item_id)

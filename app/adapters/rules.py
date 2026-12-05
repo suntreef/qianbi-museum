@@ -329,6 +329,39 @@ def _cert_no_from_url(url: str) -> Optional[str]:
     return m.group(1) if m else None
 
 
+# 系列 → 品类 / 朝代 联动（只补空值，不覆盖证书页或人工已选结果）
+# 值必须与 seeds/dict_seed.py 的 category / dynasty 字典一致，否则下拉选不中。
+SERIES_INFER = {
+    "明清票券": ("纸币", "清"),
+    "民国纸币": ("纸币", "民国"),
+    "边区·解放区": ("纸币", "民国"),
+    "第一套人民币": ("纸币", "现代"), "第二套人民币": ("纸币", "现代"),
+    "第三套人民币": ("纸币", "现代"), "第四套人民币": ("纸币", "现代"),
+    "第五套人民币": ("纸币", "现代"), "纪念钞": ("纸币", "现代"),
+    "连体钞": ("纸币", "现代"), "外国纸币": ("纸币", "现代"),
+    "龙洋系列": ("银元", "清"), "造币总厂系列": ("银元", "清"),
+    "大清银币系列": ("银元", "清"),
+    "袁大头系列": ("银元", "民国"), "孙中山像系列": ("银元", "民国"),
+    "流通纪念币": (None, "现代"), "生肖贺岁纪念币": (None, "现代"),
+    "伟人纪念币": (None, "现代"), "珍稀动物纪念币": (None, "现代"),
+    "文化遗产纪念币": (None, "现代"),
+    "熊猫贵金属币": ("金银币", "现代"), "生肖贵金属币": ("金银币", "现代"),
+    "重大事件贵金属币": ("金银币", "现代"),
+    "五铢钱系": ("铜钱", "汉"), "开元通宝系": ("铜钱", "唐"),
+    "套子钱": ("铜钱", "清"), "五帝钱": ("铜钱", "清"),
+}
+
+
+def infer_from_series(fields: dict) -> dict:
+    """系列已识别（如「民国纸币」）时，自动带出品类与朝代，减少逐项手选。"""
+    cat, dyn = SERIES_INFER.get(fields.get("series"), (None, None))
+    if cat and not fields.get("category"):
+        fields["category"] = cat
+    if dyn and not fields.get("dynasty"):
+        fields["dynasty"] = dyn
+    return fields
+
+
 def _finish(fields: dict) -> dict:
     text = fields.get("_text", "")
     if not fields.get("denomination"):
@@ -362,6 +395,7 @@ def _finish(fields: dict) -> dict:
     if not fields.get("category"):
         if fields.get("catalog_ref") or re.search(r"\b(EPQ|PPQ)\b", fields.get("grade_raw") or ""):
             fields["category"] = "纸币"
+    infer_from_series(fields)
     if not fields.get("name"):
         parts = [fields.get("bank"), fields.get("note_type"),
                  fields.get("denomination"), fields.get("era")]

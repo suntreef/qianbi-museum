@@ -16,6 +16,7 @@ from .adapters.registry import company_for_url, is_non_cert_url, lookup_url_for
 from .config import PHOTO_DIR
 from .models import get_conn
 from .services import intro as services_intro
+from .services import textfix
 from .services import ocr, photos, qr, years
 
 # 确认时允许写入的字段白名单（与 item 表列一一对应）
@@ -221,8 +222,9 @@ def attach_photo(item_id: int, data: bytes, shot_type: str) -> dict:
 
 
 def create_manual(fields: dict) -> int:
-    """手动建档（员工模式"手动录入"）。"""
+    """手动建档（员工模式"手动录入"）。识别结果 / 手动输入统一在此清洗倒序文字。"""
     fields = {k: fields.get(k) for k in FIELD_WHITELIST}
+    fields = textfix.clean_fields(fields)
     with get_conn() as conn:
         cur = conn.execute(
             f"INSERT INTO item(status, {', '.join(FIELD_WHITELIST)}) "

@@ -132,11 +132,15 @@ body:has(.fab-bar) main { padding-bottom:
   padding: 2px 2px 0; }
 .cat-tabs::-webkit-scrollbar { display: none; }
 .cat-tab { position: relative; flex-shrink: 0;
-  padding: 9px 2px 12px; border: none; background: transparent;
+  display: inline-flex; align-items: center; justify-content: center;
+  box-sizing: border-box; min-height: 42px;
+  padding: 0 4px; border: none; background: transparent;
   font-family: var(--serif); font-size: 17px; font-weight: 600;
-  color: #57524b; cursor: pointer; white-space: nowrap;
+  line-height: 1.2; color: #57524b; cursor: pointer; white-space: nowrap;
   transition: color var(--dur-fast, 140ms); }
-.cat-tab.active { color: var(--ink); font-weight: 800; }
+/* 激活项与未激活项严格等高、同底色，避免「黄框/白框」视觉高低差 */
+.cat-tab.active, .cat-tab.active:focus, .cat-tab.active:hover {
+  background: transparent; color: var(--ink); font-weight: 800; }
 .cat-tab.active::after { content: ""; position: absolute;
   left: 50%; transform: translateX(-50%); bottom: 6px;
   width: 26px; height: 3px; border-radius: 2px;
@@ -627,9 +631,13 @@ tr.rowlink { cursor: pointer; }
   border-radius: var(--r-s); border: 1px solid var(--line); }
 .okc { color: var(--teal-ink); }
 .badc { color: var(--red-tx); }
-.warn { color: var(--gold-ink); font-size: var(--fs-s);
+/* 仅作用于提示条；统计卡也用 warn 态，不能被套上米黄底与额外内边距 */
+.warn:not(.stat-card) { color: var(--gold-ink); font-size: var(--fs-s);
   background: var(--gold-soft); padding: var(--sp-2) var(--sp-3);
   border-radius: var(--r-m); margin: var(--sp-2) 0; }
+/* 统计卡统一盒模型与最小高度：warn / gold 态与白色卡严格等高 */
+.stat-card { box-sizing: border-box; min-height: 74px;
+  display: flex; flex-direction: column; justify-content: center; }
 [contenteditable] { background: #fdfcfa; outline: none;
   padding: var(--sp-1); border-radius: var(--r-s); }
 #lightbox { position: fixed; inset: 0;
@@ -1032,3 +1040,9 @@ tr.rowlink { cursor: pointer; }
 .sysinfo-item .k { font-size: var(--fs-xs); color: var(--ink-2); }
 .sysinfo-item .v { font-size: var(--fs-s); font-weight: 600;
   word-break: break-all; }
+
+/* 采集页备注「↔ 转正」小按钮 */
+.rev-btn { margin-left:6px; border:1px solid var(--line); background:var(--card);
+  color:var(--ink-2); border-radius:6px; padding:2px 8px; font-size:11px;
+  cursor:pointer; font-family:inherit; }
+.rev-btn:hover { border-color:var(--brand); color:var(--brand); }

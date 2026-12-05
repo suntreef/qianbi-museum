@@ -51,7 +51,7 @@
       <label class="field"><span>地域</span><input class="input" data-field="region" placeholder="地契等：山西·平遥"></label>
       <label class="field"><span>分数原文</span><input class="input" data-field="grade_raw"></label>
       <label class="field"><span>冠字号</span><input class="input num" data-field="serial_no"></label>
-      <label class="field full"><span>备注</span><input class="input" data-field="notes"></label>
+      <label class="field full"><span>备注 <button type="button" class="rev-btn" title="识别出来的文字倒序时，点此转正">↔ 转正</button></span><input class="input" data-field="notes"></label>
     </div>
     <div class="photos">
       <label class="shotbtn"><svg class="ic"><use href="#i-camera"/></svg>正面
@@ -96,6 +96,21 @@ const DICT_FIELDS = {category:'category', series:'series', dynasty:'dynasty',
   bank:'bank', note_type:'note_type', printer:'printer', doc_type:'doc_type',
   grade_co:'grade_co'};
 const FIXED = {grade_scale:['70制','85制','描述'], source:['购入','捐赠','代管','交换','其他']};
+// 系列 → 品类 / 朝代联动：识别结果已带系列时自动选中，手动改系列也即时带出
+const SERIES_INFER = {
+  '明清票券':['纸币','清'], '民国纸币':['纸币','民国'], '边区·解放区':['纸币','民国'],
+  '第一套人民币':['纸币','现代'], '第二套人民币':['纸币','现代'], '第三套人民币':['纸币','现代'],
+  '第四套人民币':['纸币','现代'], '第五套人民币':['纸币','现代'],
+  '纪念钞':['纸币','现代'], '连体钞':['纸币','现代'], '外国纸币':['纸币','现代'],
+  '龙洋系列':['银元','清'], '造币总厂系列':['银元','清'], '大清银币系列':['银元','清'],
+  '袁大头系列':['银元','民国'], '孙中山像系列':['银元','民国'],
+  '流通纪念币':['','现代'], '生肖贺岁纪念币':['','现代'], '伟人纪念币':['','现代'],
+  '珍稀动物纪念币':['','现代'], '文化遗产纪念币':['','现代'],
+  '熊猫贵金属币':['金银币','现代'], '生肖贵金属币':['金银币','现代'],
+  '重大事件贵金属币':['金银币','现代'],
+  '五铢钱系':['铜钱','汉'], '开元通宝系':['铜钱','唐'],
+  '套子钱':['铜钱','清'], '五帝钱':['铜钱','清']
+};
 const BADGE = {qr_cert:'二维码证书', qr_url:'二维码编号', ocr_label:'标签OCR', none:'未识别'};
 const dictCache = {};
 
@@ -179,6 +194,20 @@ async function addCard(id, f, meta){
                      await loadDict(DICT_FIELDS[key]), f[key]);
   for(const key in FIXED)
     await fillSelect(card.querySelector(`[name="${key}"]`), FIXED[key], f[key]);
+  // 识别结果只给了「系列」时，品类 / 朝代同步自动选中；手动改系列也联动
+  const seriesSel = card.querySelector('[name="series"]');
+  const applySeriesInfer = () => {
+    const pair = SERIES_INFER[seriesSel.value];
+    if(!pair) return;
+    const setIfEmpty = (name, val) => {
+      const el = card.querySelector(`[name="${name}"]`);
+      if(el && val && !el.value) el.value = val;
+    };
+    if(pair[0]) setIfEmpty('category', pair[0]);
+    if(pair[1]) setIfEmpty('dynasty', pair[1]);
+  };
+  applySeriesInfer();
+  seriesSel.addEventListener('change', applySeriesInfer);
   card.querySelectorAll('input[data-field]').forEach(inp=>{
     if(f[inp.dataset.field]) inp.value = f[inp.dataset.field];
   });
@@ -273,6 +302,18 @@ $('#draftToggle').onclick = () => {
   list.hidden = !list.hidden;
 };
 loadDrafts();
+
+// 备注「↔ 转正」：识别把整段文字读成倒序时，一键还原（自动纠正之外的兜底）
+$('#queue').addEventListener('click', e => {
+  const b = e.target.closest('.rev-btn');
+  if(!b) return;
+  e.preventDefault();
+  const inp = b.closest('.field').querySelector('input[data-field="notes"]');
+  if(inp && inp.value.trim()) {
+    inp.value = [...inp.value.trim()].reverse().join('');
+    toast('备注已转正，确认无误后再入库');
+  }
+});
 
 $('#labelInput').onchange = e => { handleLabelFiles([...e.target.files]); e.target.value=''; };
 $('#manualBtn').onclick = async () => {

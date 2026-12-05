@@ -180,7 +180,6 @@ async function buildCatTabs(){
   for(const d of list){
     const b = document.createElement('button');
     b.className = 'cat-tab'; b.dataset.cat = d.name; b.textContent = d.name;
-    b.onclick = () => { fCategory.value = d.name; markCat(); search(0); };
     $('#catTabs').appendChild(b);
   }
   fCategory.querySelector('option').after(...list.map(d => {
@@ -190,6 +189,14 @@ async function buildCatTabs(){
   }));
   markCat();
 }
+// 事件委托：静态「全部」与动态品类 Tab 统一处理，修复「全部」点击无响应
+$('#catTabs').addEventListener('click', e => {
+  const t = e.target.closest('.cat-tab');
+  if(!t) return;
+  fCategory.value = t.dataset.cat || '';
+  markCat();
+  search(0);
+});
 
 async function j(url, opt){
   const r = await fetch(url, opt);

@@ -47,6 +47,20 @@ const LABELS = [
 ];
 const STATUS = {draft:'草稿', in_stock:'在库', reviewing:'送评中', exhibited:'展出中',
   lent:'借出', consigned:'寄售', sold:'已售', lost:'丢失'};
+const W = ['中央银行','中国银行','大江银行','北海银行','民国','银行','纸币','银元','铜钱',
+  '发行','印制','版别','面值','评级','壹圆','贰圆','伍圆','拾圆','中国人民银行'];
+const STRONG = ['行银','币纸','圆壹','圆贰','圆伍','圆拾','国民'];
+// 历史档案里若存着识别倒序的文字，打印时自动还原（不改动数据库原值）
+function fixRev(s){
+  s = String(s ?? '');
+  const t = s.trim();
+  if(t.length < 4 || !/[\u4e00-\u9fff]/.test(t)) return s;
+  const r = [...t].reverse().join('');
+  const score = x => W.reduce((n,w)=> n + (x.split(w).length - 1), 0);
+  const a = score(t), b = score(r);
+  if((b >= 2 && b > a + 1) || (STRONG.some(w=>t.includes(w)) && b > a)) return r;
+  return s;
+}
 
 fetch('/api/items/' + ID).then(r => r.json()).then(d => {
   document.getElementById('code').textContent = d.item_code || ('草稿 #' + d.id);
@@ -56,6 +70,7 @@ fetch('/api/items/' + ID).then(r => r.json()).then(d => {
     let v = d[f];
     if(v === null || v === undefined || v === '') continue;
     if(f === 'status') v = STATUS[v] || v;
+    else if(typeof v === 'string') v = fixRev(v);
     const tr = document.createElement('tr');
     tr.innerHTML = `<th>${label}</th><td>${v}</td>`;
     t.appendChild(tr);

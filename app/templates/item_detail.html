@@ -150,12 +150,12 @@
 
     <div class="card" id="introCard">
       <div class="card-head">
-        <span><svg class="ic"><use href="#i-volume"/></svg>展厅语音导览（约30秒）</span>
+        <span><svg class="ic"><use href="#i-volume"/></svg>展品解说词 · 入库自动生成</span>
         <span class="hint" id="introSrc"></span>
       </div>
-      <textarea id="introText" rows="4" class="input" placeholder="点击下方「生成介绍」自动撰写展品解说词…"></textarea>
+      <textarea id="introText" rows="6" class="input" placeholder="入库时系统已自动撰写解说词，可直接修改后保存…"></textarea>
       <div class="btns">
-        <button class="btn" id="genIntro"><svg class="ic"><use href="#i-spark"/></svg>AI 生成介绍</button>
+        <button class="btn" id="genIntro"><svg class="ic"><use href="#i-spark"/></svg>重新生成介绍</button>
         <select id="voice" class="input" style="width:auto;flex:0 0 auto">
           <option value="xiaoxiao">晓晓（女声）</option>
           <option value="yunjian">云健（男声）</option>
@@ -164,7 +164,7 @@
         <button class="btn primary" id="genTts"><svg class="ic"><use href="#i-volume"/></svg>合成语音</button>
       </div>
       <audio id="introAudio" controls style="width:100%;margin-top:12px"></audio>
-      <p class="hint" style="margin:8px 0 0">语音存入档案后，观众扫描展签二维码即可在手机端收听讲解。</p>
+      <p class="hint" style="margin:8px 0 0">首次入库即自动撰写（配大模型 Key 为 AI 生成，未配则内置知识库生成），可手改后保存，无需手动点生成；语音存入档案后，观众扫码即可收听。</p>
     </div>
 
     {% if user and user.role in ('admin', 'staff') %}
@@ -309,7 +309,7 @@ async function buildForm(d){
   }
   if(d.intro_text) $('#introText').value = d.intro_text;
   if(d.intro_audio_url) $('#introAudio').src = d.intro_audio_url;
-  if(d.intro_text) $('#introSrc').textContent = '已保存';
+  if(d.intro_text) $('#introSrc').textContent = '入库已自动生成 · 可手改后保存';
 
   const attRow = document.getElementById('attRow');
   if(attRow){
