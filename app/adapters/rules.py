@@ -55,6 +55,20 @@ _PCGS_GRADE_PFX = re.compile(r"\b(CHOICE|GEM)\s*(UNC|BU|AU|XF|EF|VF|F|VG)\b", re
 _CO_HINT = re.compile(r"(?:评级|GUARANTY|guarantee|BANKNOTE|PCGS|PMG|NGC|CCGA|WMGS|GBPM|GBCA|ACG|7788)", re.I)
 _SHELDON_BARE = re.compile(r"(?:^|\s)(12|15|20|25|30|35|40|45|50|53|55|58|6[0-9]|70)(?=\s|$)")
 _MING_QING_ERA = re.compile(r"^(洪武|永乐|嘉靖|万历|顺治|康熙|雍正|乾隆|嘉庆|道光|咸丰|同治|光绪|宣统)")
+# 券种：爱藏证书页「藏品」栏常写成「1947年壹佰圆 地方流通券」
+_NOTE_TYPE_TEXT = re.compile(
+    r"(地方流通券|银元券|金圆券|法币|关金券|辅币券|兑换券|国币券|军用票|边币|省币|流通券)")
+
+# ---------- 标签 OCR 与二维码证书页字段比对 ----------
+_COMPARE_FIELDS = (
+    "cert_no", "grade_co", "grade_raw", "bank", "denomination",
+    "serial_no", "year_sort", "year_text", "note_type",
+)
+_FIELD_CN = {
+    "cert_no": "证书编号", "grade_co": "评级公司", "grade_raw": "分数",
+    "bank": "发行机构", "denomination": "面值", "serial_no": "冠号",
+    "year_sort": "纪年", "year_text": "纪年", "note_type": "券种",
+}
 
 # ---------- 字段标签（国标 / 闻德等国内评级公司证书页通用格式） ----------
 _LABELED = [
@@ -364,6 +378,10 @@ def infer_from_series(fields: dict) -> dict:
 
 def _finish(fields: dict) -> dict:
     text = fields.get("_text", "")
+    if not fields.get("note_type"):
+        m = _NOTE_TYPE_TEXT.search(text)
+        if m:
+            fields["note_type"] = m.group(1)
     if not fields.get("denomination"):
         m = _DENOM.search(text)
         if m:
@@ -403,6 +421,95 @@ def _finish(fields: dict) -> dict:
         if name:
             fields["name"] = name
     return fields
+
+
+def _compare_norm(field: str, value) -> str:
+    """关键字段比对用的宽松归一化：只消除格式差异，不消除实质差异。"""
+    if value in (None, ""):
+        return ""
+    s = str(value).strip()
+    if field == "year_sort":
+        try:
+            return "Y" + str(int(float(s)))
+        except (TypeError, ValueError):
+            return "Y" + re.sub(r"[^0-9-]", "", s)
+    if field in ("cert_no", "serial_no"):
+        return re.sub(r"[^A-Z0-9]", "", s.upper())
+    if field == "grade_raw":
+        s = re.sub(r"\b(?:EPO|EPC)\b", "EPQ", s.upper())
+        s = s.replace("分", "")
+        return re.sub(r"\s+", "", s)
+    if field == "denomination":
+        return re.sub(r"\s+", "", s.replace("元", "圆").replace("圓", "圆"))
+    if field in ("bank", "note_type", "grade_co"):
+        s = re.sub(r"[\s·・（）()\[\]【】,，。]", "", s)
+        return s.upper() if field == "grade_co" else s
+    if field == "year_text":
+        g = years.to_gregorian(s)
+        return "Y" + str(g) if g else re.sub(r"\s+", "", s)
+    return re.sub(r"\s+", "", s)
+
+
+def reconcile_page_ocr(page_fields: dict, ocr_fields: dict) -> tuple[dict, dict]:
+    """二维码证书页字段（权威）与标签 OCR 字段比对。
+
+    一致：保留证书页值；冲突：按证书页校正并留痕；单侧有值：补进结果。
+    返回 `(最终字段, 核对报告)`，供确认卡提示与 recognition 留档。
+    """
+    page_fields = page_fields or {}
+    ocr_fields = ocr_fields or {}
+    merged = {k: v for k, v in page_fields.items()
+              if not k.startswith("_") and v not in (None, "")}
+    report = {
+        "compared": False,
+        "source": "二维码证书页",
+        "compared_fields": 0,
+        "matches": 0,
+        "conflicts": [],
+        "filled_from_ocr": 0,
+        "corrected_fields": [],
+    }
+    same_year = (
+        _compare_norm("year_sort", page_fields.get("year_sort"))
+        and _compare_norm("year_sort", page_fields.get("year_sort"))
+        == _compare_norm("year_sort", ocr_fields.get("year_sort"))
+    )
+    for field in _COMPARE_FIELDS:
+        pv = page_fields.get(field)
+        ov = ocr_fields.get(field)
+        if pv in (None, "") and ov in (None, ""):
+            continue
+        report["compared_fields"] += 1
+        if pv not in (None, "") and ov not in (None, ""):
+            pn, on = _compare_norm(field, pv), _compare_norm(field, ov)
+            if pn == on:
+                report["matches"] += 1
+            elif same_year and field in ("year_text", "year_sort"):
+                report["matches"] += 1
+            else:
+                corrected = pv not in (None, "")
+                report["conflicts"].append({
+                    "field": field,
+                    "label": _FIELD_CN.get(field, field),
+                    "ocr": str(ov),
+                    "authority": str(pv),
+                    "corrected": corrected,
+                })
+                if corrected:
+                    merged[field] = pv
+                    report["corrected_fields"].append(_FIELD_CN.get(field, field))
+        elif pv not in (None, ""):
+            merged[field] = pv
+        elif ov not in (None, ""):
+            merged[field] = ov
+            report["filled_from_ocr"] += 1
+    # 非关键但可补充的字段（目录号、版别、印刷厂等）只补空，不覆盖证书页。
+    for k, v in ocr_fields.items():
+        if (not k.startswith("_") and k not in merged
+                and v not in (None, "")):
+            merged[k] = v
+    report["compared"] = report["compared_fields"] > 0
+    return _finish(merged), report
 
 
 def parse_cert_url(url: str) -> dict:

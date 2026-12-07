@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""v0.17.1 标签正反面影像专项回归（离线，不依赖外部网络与真实 OCR）。"""
+"""v0.17.2 标签正反面影像专项回归（离线，不依赖外部网络与真实 OCR）。"""
 import io
 import os
 import sys
@@ -19,6 +19,7 @@ from app.config import APP_VERSION  # noqa: E402
 from app import ingest as ing  # noqa: E402
 from app.models import get_conn  # noqa: E402
 
+REAL_EXTRACT_IMAGES = ing.webfetch.extract_image_urls
 passed = failed = 0
 
 
@@ -65,8 +66,31 @@ def official(cert_no, images):
     ing.qr.decode_qr = lambda _: url
     ing.ocr.read_text = lambda _: ""
     ing.webfetch.fetch_page = lambda _: {"url_final": url, "html": html}
-    ing.webfetch.extract_image_urls = lambda *_: [f"https://img.example/{i}" for i in range(len(images))]
+    ing.webfetch.extract_image_urls = lambda *args, **kwargs: [
+        f"https://img.example/{i}" for i in range(len(images))]
     ing.webfetch.fetch_image = lambda u: images[int(u.rsplit("/", 1)[1])]
+
+
+def airmb_qr_page(cert_no, images):
+    """模拟爱藏证书页：装饰 Logo 在前，两张正反面高清图在后。"""
+    url = f"http://pj.airmb.com/dc/{cert_no}"
+    html = f"""<html><body>
+      <h1>{cert_no}-爱藏评级证书</h1>
+      <img src="/_next/image?url=%2F_next%2Fstatic%2Fmedia%2Fsubtitle2.png&amp;w=640">
+      <img src="/dc/title0708_1.png">
+      <div>藏品 1947年壹佰圆 地方流通券</div>
+      <div>冠号 FR84623</div><div>发行单位 热河省银行</div>
+      <div>评分 30 EPQ</div><div>证书编号 {cert_no}</div>
+      <img src="https://example.com/pingji_images/{cert_no}-1.jpg">
+      <img src="https://example.com/pingji_images/{cert_no}-2.jpg">
+      <img src="/dc/seal.png"><img src="/dc/bottom.png">
+    </body></html>"""
+    ing.qr.decode_qr = lambda _: url
+    ing.ocr.read_text = lambda _: ""
+    ing.webfetch.fetch_page = lambda _: {"url_final": url, "html": html}
+    ing.webfetch.extract_image_urls = REAL_EXTRACT_IMAGES
+    ing.webfetch.fetch_image = lambda u: (
+        images[0] if u.endswith("-1.jpg") else images[1] if u.endswith("-2.jpg") else None)
 
 
 def post_label(c, data, position="front", attach_to=None):
@@ -78,7 +102,7 @@ def post_label(c, data, position="front", attach_to=None):
 
 
 with TestClient(app) as c:
-    ck("版本 0.17.1", APP_VERSION == "0.17.1", APP_VERSION)
+    ck("版本 0.17.2", APP_VERSION == "0.17.2", APP_VERSION)
     ck("管理员登录", c.post("/api/login", data={"username": "admin",
         "password": "changeme"}).json().get("ok") is True)
 
@@ -176,7 +200,62 @@ with TestClient(app) as c:
     ck("低质量正面不建空草稿", empty.get("low_quality") is True
        and db_count() == before_empty, empty)
 
-    # 7) 页面与缓存结构。
+    # 7) 爱藏证书页：Logo/装饰图过滤 + 两张官方图 + OCR/二维码文字核对。
+    airmb_html = """<html><body>
+      <img src="/_next/image?url=%2F_next%2Fstatic%2Fmedia%2Fsubtitle2.png&amp;w=640">
+      <img src="/dc/title0708_1.png">
+      <img src="https://example.com/pingji_images/19987817-1.jpg">
+      <img src="https://example.com/pingji_images/19987817-2.jpg">
+      <img src="/dc/seal.png"><img src="/dc/bottom.png">
+    </body></html>"""
+    extracted = REAL_EXTRACT_IMAGES(
+        airmb_html, "http://pj.airmb.com/dc/19987817", limit=4)
+    ck("爱藏证书页排除 Logo 与装饰图", extracted == [
+        "https://example.com/pingji_images/19987817-1.jpg",
+        "https://example.com/pingji_images/19987817-2.jpg"], extracted)
+
+    rich_ocr("证书编号 19987817 热河省银行 1947年壹佰圆 地方流通券 "
+             "冠号 WRONG123 评分 35 EPQ 爱藏评级")
+    ocr_front = post_label(c, image((150, 20, 20)))
+    iid6 = ocr_front["item_id"]
+    before_qr = db_count()
+    airmb_qr_page("19987817", [image((20, 120, 20)), image((20, 20, 120))])
+    qr_back = post_label(c, image((20, 20, 150)), "back", iid6)
+    ck("二维码背面仍归并同一件", qr_back.get("ok") is True
+       and qr_back.get("item_id") == iid6 and db_count() == before_qr, qr_back)
+    ck("爱藏两张官方正反面图入库", qr_back.get("ref_photos") == 2
+       and qr_back.get("photo_state", {}).get("official_front") is True
+       and qr_back.get("photo_state", {}).get("official_back") is True,
+       qr_back.get("photo_state"))
+    p6 = db_photos(iid6)
+    official6 = [p for p in p6 if p["source_url"]]
+    ck("官方图 URL 来自正反面而非 Logo", len(official6) == 2
+       and {p["shot_type"] for p in official6} == {"front", "back"}
+       and all("pingji_images" in p["source_url"] for p in official6),
+       [(p["shot_type"], p["source_url"]) for p in official6])
+    check6 = qr_back.get("field_check", {})
+    conflict_keys = {x.get("field") for x in check6.get("conflicts", [])}
+    ck("正面 OCR 与二维码文字已比对", check6.get("compared") is True
+       and {"serial_no", "grade_raw"} <= conflict_keys,
+       check6.get("conflicts"))
+    item6 = c.get(f"/api/items/{iid6}").json()
+    ck("冲突字段按二维码证书页校正", item6.get("serial_no") == "FR84623"
+       and item6.get("grade_raw") == "30 EPQ"
+       and item6.get("note_type") == "地方流通券",
+       {k: item6.get(k) for k in ("serial_no", "grade_raw", "note_type")})
+    ck("证书页校正写入操作日志", any(
+       e.get("kind") == "证书页校正" for e in item6.get("events", [])),
+       [e.get("kind") for e in item6.get("events", [])])
+    pub6 = c.get(f"/api/pub/item/id-{iid6}").json()
+    ck("游客页只展示两张官方图", len(pub6.get("photos", [])) == 2,
+       pub6.get("photos"))
+    with get_conn() as conn:
+        raws = [r[0] or "" for r in conn.execute(
+            "SELECT raw_json FROM recognition WHERE item_id=?", (iid6,)).fetchall()]
+    ck("OCR 与证书页原文均留档", any("WRONG123" in r and "FR84623" in r
+       and "field_check" in r and "page_text" in r for r in raws), len(raws))
+
+    # 8) 页面与缓存结构。
     page = c.get("/capture").text
     ck("采集页默认只显示开始入口", 'id="startCaptureBtn"' in page
        and 'id="captureGuide" aria-live="polite" hidden' in page
@@ -188,13 +267,18 @@ with TestClient(app) as c:
     ck("本次采集绑定与结束逻辑", "activeCaptureItemId" in page
        and "function startCapture" in page and "function finishCapture" in page
        and 'id="cancelCaptureBtn"' in page)
+    ck("确认卡显示二维码核对结果", "data-compare" in page
+       and "updateCardComparison" in page and "二维码核对" in page)
+    css = c.get("/static/app.css").text
+    ck("字段核对提示样式", ".compare-hint" in css
+       and ".compare-hint.bad" in css and ".compare-hint.ok" in css)
     detail = c.get(f"/items/{iid2}").text
     ck("档案页过滤临时照", "startsWith('label')" in detail)
     tag = c.get(f"/items/{iid2}/tag").text
     ck("展签页过滤临时照", "startsWith('label')" in tag)
-    ck("CSS 缓存键 0.17.1", "app.css?v=0.17.1" in page)
+    ck("CSS 缓存键 0.17.2", "app.css?v=0.17.2" in page)
     sw = c.get("/sw.js").text
-    ck("SW 缓存键同步", "qianbi-v0.17.1" in sw and "app.css?v=0.17.1" in sw)
+    ck("SW 缓存键同步", "qianbi-v0.17.2" in sw and "app.css?v=0.17.2" in sw)
 
-print(f"\n== v0.17.1 专项回归：{passed} 通过 / {failed} 失败 ==")
+print(f"\n== v0.17.2 专项回归：{passed} 通过 / {failed} 失败 ==")
 sys.exit(1 if failed else 0)

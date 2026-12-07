@@ -3,9 +3,9 @@
  *       /api/ 与 /media/ 一律走网络（数据实时、隐私不外泄）。
  * 每次发布改 CACHE 版本号，旧缓存自动清理。
  */
-const CACHE = 'qianbi-v0.17.1';
+const CACHE = 'qianbi-v0.17.2';
 const SHELL = [
-  '/static/app.css?v=0.17.1',
+  '/static/app.css?v=0.17.2',
   '/icon-192.png', '/icon-512.png',
   '/manifest.webmanifest'
 ];

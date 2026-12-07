@@ -92,6 +92,7 @@
         <img class="back-img" hidden alt="">
       </label>
     </div>
+    <div class="compare-hint" data-compare hidden></div>
     <div class="photo-hint" data-photo-hint></div>
     <div class="warn" data-warn="front" hidden></div>
     <div class="warn" data-warn="back" hidden></div>
@@ -219,6 +220,26 @@ function updateCardPhotoHint(id, state){
   el.textContent = text ? `标签影像已入库：${text}` : '';
   el.hidden = !text;
 }
+function updateCardComparison(id, check){
+  const card = [...document.querySelectorAll('#queue .card')]
+    .find(el => Number(el.dataset.id) === Number(id));
+  if(!card) return;
+  const el = card.querySelector('[data-compare]');
+  const conflicts = (check && check.conflicts) || [];
+  if(!check || !check.compared){
+    el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  if(conflicts.length){
+    el.className = 'compare-hint bad';
+    el.textContent = '二维码核对：已按证书页校正 ' + conflicts.map(c =>
+      `${c.label} ${c.ocr}→${c.authority}`).join('；');
+  } else {
+    el.className = 'compare-hint ok';
+    el.textContent = `二维码核对：${check.matches || 0} 项关键字段一致`;
+  }
+}
 async function handleLabelFile(file, position){
   if(!captureActive || captureBusy || !file) return;
   if(position === 'back' && !activeCaptureItemId){
@@ -246,10 +267,14 @@ async function handleLabelFile(file, position){
       return;
     }
     if(d.attached){
-      feedback(true);
+      const conflicts = (d.field_check && d.field_check.conflicts) || [];
+      feedback(conflicts.length === 0);
       updateCardPhotoHint(d.item_id, d.photo_state);
+      updateCardComparison(d.item_id, d.field_check);
       toast('标签背面已归并到同一件藏品，本次采集完成'
-            + (d.capture_saved ? '' : '（照片保存失败）'), d.capture_saved !== false);
+            + (d.capture_saved ? '' : '（照片保存失败）')
+            + (conflicts.length ? `；${conflicts.length} 项字段已按证书页校正` : ''),
+            d.capture_saved !== false && conflicts.length === 0);
       finishCapture();
       return;
     }
@@ -345,6 +370,7 @@ async function addCard(id, f, meta){
   };
   $('#queue').prepend(node);
   updateCardPhotoHint(id, meta.photo_state);
+  updateCardComparison(id, meta.field_check);
 }
 
 async function confirmCard(card, id){

@@ -1,5 +1,30 @@
 # 更新日志
 
+## v0.17.2 · 2026-12-07
+
+- **修复爱藏证书页官方正反面图提取错误**：此前 `webfetch.extract_image_urls()`
+  把页面排在前位的 `_next/image?...subtitle2`、`/dc/title0708_1.png` 等宣传 Logo /
+  装饰图当作官方图下载，真正的 `pingji_images/...-1.jpg`（正面）/ `-2.jpg`（背面）
+  反而没被取到，导致「背面·官方图」实际是 Logo
+  - `webfetch._junk_img` 扩充爱藏站点装饰图特征（`_next|subtitle|title|seal|bottom|/dc/|pj_article_images|...`），
+    并对 `src` 做 HTML 反转义后再过滤
+  - 新增 `_cert_img_hint`，命中 `/pingji_images/`、`/objpic/`、`-1.jpg`/`-2.jpg`
+    等官方图路径时优先置顶，并按 `-1 → -2` 稳定排序，保证正反面顺序
+  - `ingest_label()` 官方图下载循环从「只取前两张」改为 `limit=6` 并按缺失面动态分配，
+    装饰图不再占用 front/back 名额
+- **OCR 标签文字与二维码证书页字段核对**：新增 `rules.reconcile_page_ocr()`，
+  以二维码证书页为权威来源比对 `cert_no / grade_co / grade_raw / bank / denomination /
+  serial_no / year_sort / year_text / note_type` 等关键字段
+  - 一致则保留证书页值；冲突则按证书页校正，并在确认卡显示「二维码核对：已按证书页校正 …」，
+    同时写 `event`「证书页校正」留痕，不做静默纠错
+  - 二维码在背面时，通过 `_load_prior_front_ocr()` 从 `recognition.raw_json`
+    取本次正面标签 OCR 参与比对，而不是拿背面 Logo 文字去比
+  - `recognition.raw_json` 完整留档 `page_fields / ocr_fields / compared_ocr_fields /
+  field_check / page_text / ocr_text / compared_ocr_text`
+- 专项回归由 33 项扩展到 44 项（爱藏 Logo 过滤、官方正反面图入库、字段比对、
+  证书页校正留痕、游客页只展示官方图、确认卡提示），冒烟基线 188 项保持全绿
+- 缓存键统一升至 v0.17.2（base / pub_gallery / sw.js）
+
 ## v0.17.1 · 2026-12-07
 
 - **采集流程改为显式开始**：进入采集页默认只显示「采集录入 / 手动录入」，

@@ -527,6 +527,12 @@ tr.rowlink { cursor: pointer; }
 .photo-hint { margin: var(--sp-2) 0; color: var(--teal-ink);
   background: var(--teal-soft); border-radius: var(--r-m);
   padding: var(--sp-2) var(--sp-3); font-size: var(--fs-xs); }
+.compare-hint { margin: var(--sp-2) 0; border-radius: var(--r-m);
+  padding: var(--sp-2) var(--sp-3); font-size: var(--fs-xs); line-height: 1.5; }
+.compare-hint.ok { color: var(--teal-ink); background: var(--teal-soft);
+  border: 1px solid var(--teal); }
+.compare-hint.bad { color: var(--red-tx); background: var(--red-bg);
+  border: 1px solid var(--red); }
 @media (max-width: 600px) {
   .capture-guide { gap: var(--sp-1); padding: var(--sp-2); }
   .guide-step { gap: 6px; padding: 6px 4px; }

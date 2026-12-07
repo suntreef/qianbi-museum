@@ -124,19 +124,41 @@ def reconcile_photo_sides(conn, item_id: int) -> dict:
     return _photo_state(conn, item_id)
 
 
+def _load_prior_front_ocr(conn, item_id: int) -> tuple[dict, str]:
+    """取本次草稿正面标签的 OCR 结果；背面二维码字段要与正面文字比对。"""
+    rows = conn.execute(
+        "SELECT raw_json FROM recognition WHERE item_id=? ORDER BY id",
+        (item_id,)).fetchall()
+    fields, text = {}, ""
+    for row in rows:
+        try:
+            data = json.loads(row["raw_json"] or "{}")
+        except (TypeError, ValueError):
+            continue
+        if data.get("position") == "front":
+            fields = data.get("ocr_fields") or {}
+            text = data.get("ocr_text") or ""
+    return fields, text
+
+
 def _merge_attached_fields(conn, item_id: int, fields: dict,
-                           cert_url: Optional[str], ocr_text: Optional[str]) -> None:
-    """背面标签归并时只补空字段，不覆盖正面已识别或人工核对过的值。"""
+                           cert_url: Optional[str], ocr_text: Optional[str],
+                           field_check: Optional[dict] = None) -> None:
+    """背面归并：默认只补空字段；二维码证书页确认的冲突字段强制校正。"""
     row = conn.execute("SELECT * FROM item WHERE id=?", (item_id,)).fetchone()
     if not row:
         return
+    conflicts = (field_check or {}).get("conflicts", [])
+    corrections = [c for c in conflicts if c.get("corrected")]
+    force_keys = {c.get("field") for c in corrections}
     merged = dict(row)
     sets, vals = [], []
     for key in FIELD_WHITELIST:
         if key == "notes":
             continue
         value = fields.get(key)
-        if value not in (None, "") and merged.get(key) in (None, ""):
+        should_set = key in force_keys or merged.get(key) in (None, "")
+        if value not in (None, "") and should_set:
             sets.append(f"{key}=?")
             vals.append(value)
             merged[key] = value
@@ -151,6 +173,13 @@ def _merge_attached_fields(conn, item_id: int, fields: dict,
     if sets:
         conn.execute(f"UPDATE item SET {', '.join(sets)} WHERE id=?", [*vals, item_id])
         models.fts_sync(conn, item_id, merged)
+    if corrections:
+        detail = "；".join(
+            f"{c.get('label')} {c.get('ocr')}→{c.get('authority')}"
+            for c in corrections)
+        conn.execute(
+            "INSERT INTO event(item_id, kind, detail, operator) VALUES(?,?,?,?)",
+            (item_id, "证书页校正", detail[:500], "system"))
 
 
 def ingest_label(image_bytes: bytes, dual_ocr: bool = False,
@@ -169,6 +198,9 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False,
     try:
         fields: dict = {}
         parsed_from, cert_url, page_html, ocr_text = "none", None, None, None
+        page_text, page_fields = "", {}
+        ocr_fields, compare_ocr_fields, compare_ocr_text = {}, {}, ""
+        field_check = {"compared": False, "conflicts": []}
         qr_url = qr.decode_qr(tmp)
         # 过滤背面公众号关注码（如闻德背面 weixin.qq.com/r/...），不作证书查询链接
         if qr_url and "weixin.qq.com/" in qr_url.lower():
@@ -198,7 +230,8 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False,
                         cert_url = qr_url
                     else:
                         cert_url = final_u
-                    text = webfetch.extract_text(page["html"])
+                    page_text = webfetch.extract_text(page["html"])
+                    text = page_text
                     if webfetch.is_spa_shell(text, page["html"]):
                         fields.update(url_fields)
                         parsed_from = "qr_url" if url_fields else "none"
@@ -225,22 +258,39 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False,
                         (attach_to, "rules", qr_url, 0, "抓取失败或非公网地址"
                          + ("，字段取自URL" if url_fields else "")))
 
-            # ② OCR 兜底；URL 结构化字段优先，避免 OCR 猜测覆盖编号/分数。
-            if parsed_from in ("none", "qr_url") or not fields:
-                ocr_text = ocr.read_text(tmp)
-                if ocr_text:
-                    ocr_fields = rules.parse_label_ocr(ocr_text)
-                    merged = {k: v for k, v in fields.items() if v}
-                    for k, v in ocr_fields.items():
-                        if v:
-                            merged[k] = v
-                    for k in ("cert_no", "grade_raw", "grade_scale"):
-                        if fields.get(k):
-                            merged[k] = fields[k]
-                    fields = merged
-                    parsed_from = "ocr_label"
+            # ② 域名台账 → 自动识别评级公司（二维码 URL 权威优先）。
+            url_for_co = cert_url or (qr_url if qr_url and qr_url.startswith("http") else None)
+            if url_for_co:
+                gc = company_for_url(url_for_co)
+                if gc:
+                    fields["grade_co"] = gc
+            elif fields.get("grade_co") == "PCGS" and fields.get("cert_no"):
+                cert_url = f"https://www.pcgs.com/banknotecert/{fields['cert_no']}"
 
-            # ③ 评级编号重复拦截；归并到自身时允许同一编号。
+            # ③ 标签 OCR 与二维码证书页文字核对。
+            # 二维码在背面时，应与「本次正面标签」的 OCR 比，而不是拿背面 Logo 文字去比。
+            page_fields = {k: v for k, v in fields.items()
+                           if not k.startswith("_") and v not in (None, "")}
+            ocr_text = ocr.read_text(tmp)
+            if ocr_text:
+                ocr_fields = rules.parse_label_ocr(ocr_text)
+            if attach_to:
+                prior_ocr_fields, prior_ocr_text = _load_prior_front_ocr(conn, attach_to)
+                if prior_ocr_fields:
+                    compare_ocr_fields, compare_ocr_text = prior_ocr_fields, prior_ocr_text
+            if not compare_ocr_fields:
+                compare_ocr_fields, compare_ocr_text = ocr_fields, ocr_text or ""
+            if page_fields:
+                fields, field_check = rules.reconcile_page_ocr(
+                    page_fields, compare_ocr_fields)
+                # 只有 URL / SPA 空壳字段时，OCR 才是主要字段来源；保持旧版语义。
+                if parsed_from in ("qr_url", "none") and ocr_fields:
+                    parsed_from = "ocr_label"
+            elif ocr_fields:
+                fields = ocr_fields
+                parsed_from = "ocr_label"
+
+            # ④ 评级编号重复拦截；归并到自身时允许同一编号。
             cert_no = fields.get("cert_no")
             if cert_no:
                 if target and target["cert_no"] and target["cert_no"] != cert_no:
@@ -253,15 +303,6 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False,
                     return {"ok": False, "dupe": True, "cert_no": cert_no,
                             "existing": dict(dup)}
 
-            # ③.5 域名台账 → 自动识别评级公司。
-            url_for_co = cert_url or (qr_url if qr_url and qr_url.startswith("http") else None)
-            if url_for_co:
-                gc = company_for_url(url_for_co)
-                if gc:
-                    fields["grade_co"] = gc
-            elif fields.get("grade_co") == "PCGS" and fields.get("cert_no"):
-                cert_url = f"https://www.pcgs.com/banknotecert/{fields['cert_no']}"
-
             quality = sum(1 for k in ("name", "bank", "denomination", "year_text",
                                       "grade_raw", "serial_no", "catalog_ref",
                                       "cert_no") if fields.get(k))
@@ -271,10 +312,11 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False,
                         "grade_co": fields.get("grade_co"),
                         "hint": "这张照片识别信息少，请先拍信息完整的一面"}
 
-            # ④ 正面建草稿；背面归并到指定草稿并只补空字段。
+            # ⑤ 正面建草稿；背面归并到指定草稿，冲突字段按证书页校正。
             if attach_to:
                 item_id = attach_to
-                _merge_attached_fields(conn, item_id, fields, cert_url, ocr_text)
+                _merge_attached_fields(conn, item_id, fields, cert_url, ocr_text,
+                                       field_check)
             else:
                 cur = conn.execute(
                     """INSERT INTO item(status, cert_no, cert_url, grade_co, grade_raw, grade_scale, name,
@@ -297,22 +339,33 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False,
             conn.execute(
                 "INSERT INTO recognition(item_id, engine, raw_json) VALUES(?,?,?)",
                 (item_id, parsed_from, json.dumps(
-                    {"fields": fields, "qr_url": qr_url, "position": position,
-                     "page_text": (webfetch.extract_text(page_html) if page_html else ocr_text or "")[:2000]},
+                    {"fields": fields, "page_fields": page_fields,
+                     "ocr_fields": ocr_fields, "compared_ocr_fields": compare_ocr_fields,
+                     "field_check": field_check, "qr_url": qr_url,
+                     "position": position, "page_text": page_text[:2000],
+                     "ocr_text": (ocr_text or "")[:2000],
+                     "compared_ocr_text": (compare_ocr_text or "")[:2000]},
                     ensure_ascii=False)))
 
-            # ⑤ 现场标签照先入库，再下载官方图，最后按面执行官方优先规则。
+            # ⑥ 现场标签照先入库，再下载官方图，最后按面执行官方优先规则。
             capture_saved = _save_temp_capture(conn, item_id, image_bytes, position)
             ref_saved = 0
             ref_urls = []
             if page_html and cert_url:
-                for idx, img_url in enumerate(webfetch.extract_image_urls(page_html, cert_url)):
-                    if ref_saved >= 2 or idx >= 2:
+                # 提取器已把正反面高清图置顶；仍按「哪一面缺」分配，
+                # 单面图或某张下载失败时用后续候选补位，不再被前两张装饰图截断。
+                for img_url in webfetch.extract_image_urls(page_html, cert_url, limit=6):
+                    if ref_saved >= 2:
                         break
                     img = webfetch.fetch_image(img_url)
                     if not img:
                         continue
-                    side = "front" if idx == 0 else "back"
+                    if not _has_official_photo(conn, item_id, "front"):
+                        side = "front"
+                    elif not _has_official_photo(conn, item_id, "back"):
+                        side = "back"
+                    else:
+                        break
                     saved_path = _save_official_photo(conn, item_id, img, side, img_url)
                     if saved_path:
                         ref_saved += 1
@@ -329,7 +382,8 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False,
                 "ref_photos": ref_saved, "ref_photo_urls": ref_urls,
                 "qr_url": qr_url, "lookup_url": lookup_url,
                 "position": position, "attached": bool(attach_to),
-                "capture_saved": capture_saved, "photo_state": photo_state}
+                "capture_saved": capture_saved, "photo_state": photo_state,
+                "field_check": field_check}
     finally:
         tmp.unlink(missing_ok=True)
 

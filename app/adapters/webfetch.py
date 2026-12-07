@@ -29,7 +29,14 @@ _img_re = re.compile(
     r"""<img[^>]+src\s*=\s*["']([^"']+)["']""", re.I)
 _junk_img = re.compile(
     r"(head|logo|icon|banner|btn|/bg|_bg|qrcode?|no-senditem|pjtz|wenhao|link-info|star-line"
-    r"|tel\.|clock\.|home\.|xuaixan|weixin|beian|icp|\.svg(?:[?#]|$))", re.I)
+    r"|tel\.|clock\.|home\.|xuaixan|weixin|beian|icp|\.svg(?:[?#]|$)"
+    # 爱藏证书页：Next.js 静态资源、证书标题/印章/底纹、宣传文章图，全都不是藏品正反面
+    r"|_next|subtitle|title|seal|bottom|/dc/|pj_article_images|acscm|more_standard|standard"
+    r"|watermark|placeholder|loading|advert|article)", re.I)
+# 评级公司高清正反面图的常见路径/命名；命中后优先于页面其他装饰图
+_cert_img_hint = re.compile(
+    r"(/pingji_images/|/objpic/|/cert_images/|/item_images/|[-_/]1\.jpg|[-_/]2\.jpg)",
+    re.I)
 _spa_tpl_re = re.compile(r"\{\{[^{}]{1,80}\}\}")
 _spa_mount_re = re.compile(r"""<div\s+id\s*=\s*["']?(?:app|root)["']?\s*>\s*</div>""", re.I)
 
@@ -119,16 +126,28 @@ def is_spa_shell(text: str, html: str = "") -> bool:
 
 
 def extract_image_urls(html: str, base_url: str, limit: int = 6) -> list:
+    """优先返回评级证书正反面高清图，再返回页面其他可疑图片。
+
+    爱藏页面会把 subtitle/title 宣传图排在正反面图之前；旧逻辑只取前两张，
+    会把品牌 Logo 当成藏品影像。此处先按路径/文件名识别 `-1.jpg`/`-2.jpg`
+    等证书高清图并置顶，装饰资源由 `_junk_img` 排除。
+    """
     urls = []
     for src in _img_re.findall(html):
+        src = _html_lib.unescape(src)
         if src.startswith("data:") or _junk_img.search(src):
             continue
         full = urljoin(base_url, src)
         if is_public_url(full) and full not in urls:
             urls.append(full)
-        if len(urls) >= limit:
-            break
-    return urls
+    official = [u for u in urls if _cert_img_hint.search(u)]
+    if official:
+        # 正反面图按 URL 中的 -1/-2 后缀稳定排序，避免页面 DOM 顺序变化
+        official.sort(key=lambda u: (0 if re.search(r"[-_]1\.(?:jpg|jpeg|png)", u, re.I) else
+                                     1 if re.search(r"[-_]2\.(?:jpg|jpeg|png)", u, re.I) else 2,
+                                     u))
+        return (official + [u for u in urls if u not in official])[:limit]
+    return urls[:limit]
 
 
 def fetch_image(url: str, depth: int = 0) -> Optional[bytes]:
