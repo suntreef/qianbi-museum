@@ -6,7 +6,7 @@
     <p class="sub">拍标签出确认卡：核对信息 → 拍正反面 → 确认入库。识别不出的字段先空着——宁空勿错。</p>
   </div>
 </div>
-<div class="capture-guide" aria-live="polite">
+<div class="capture-guide" id="captureGuide" aria-live="polite" hidden>
   <div class="guide-step is-active" id="guideFront">
     <span class="step-no">1</span>
     <div><b>先拍标签正面</b><small>识别字段与二维码</small></div>
@@ -29,17 +29,27 @@
 <div id="queue"></div>
 
 <nav class="fab-bar capture-actions">
-  <label class="btn-hero primary" id="frontPick">
-    <svg class="ic"><use href="#i-camera"/></svg><span class="pick-text">① 拍标签正面</span>
-    <input type="file" accept="image/*" capture="environment" hidden id="labelFrontInput">
-  </label>
-  <label class="btn-hero" id="backPick" aria-disabled="true">
-    <svg class="ic"><use href="#i-camera"/></svg><span class="pick-text">② 拍标签背面</span>
-    <input type="file" accept="image/*" capture="environment" hidden id="labelBackInput">
-  </label>
-  <button class="btn-hero manual-action" id="manualBtn">
-    <svg class="ic"><use href="#i-file"/></svg><span class="pick-text">手动录入</span>
-  </button>
+  <div class="capture-action-group" id="captureIdleActions">
+    <button class="btn-hero primary" id="startCaptureBtn">
+      <svg class="ic"><use href="#i-camera"/></svg><span class="pick-text">采集录入</span>
+    </button>
+    <button class="btn-hero manual-action" id="manualBtn">
+      <svg class="ic"><use href="#i-file"/></svg><span class="pick-text">手动录入</span>
+    </button>
+  </div>
+  <div class="capture-action-group" id="captureActiveActions" hidden>
+    <label class="btn-hero primary" id="frontPick">
+      <svg class="ic"><use href="#i-camera"/></svg><span class="pick-text">① 拍标签正面</span>
+      <input type="file" accept="image/*" capture="environment" hidden id="labelFrontInput">
+    </label>
+    <label class="btn-hero" id="backPick" aria-disabled="true">
+      <svg class="ic"><use href="#i-camera"/></svg><span class="pick-text">② 拍标签背面</span>
+      <input type="file" accept="image/*" capture="environment" hidden id="labelBackInput">
+    </label>
+    <button class="btn-hero manual-action" id="cancelCaptureBtn">
+      <svg class="ic"><use href="#i-check"/></svg><span class="pick-text">结束本次</span>
+    </button>
+  </div>
 </nav>
 
 <template id="cardTpl">
@@ -111,7 +121,8 @@ function feedback(good = true) {
   if (navigator.vibrate) navigator.vibrate(good ? 28 : [60, 40, 60]);
   beep(good ? 1250 : 520);
 }
-let lastItemId = null;   // 最近一次正面建档：背面标签归并到它
+let captureActive = false;          // 是否处于一次明确的采集流程
+let activeCaptureItemId = null;     // 本次正面建立的草稿，背面只能归并到它
 let captureBusy = false;
 const DICT_FIELDS = {category:'category', series:'series', dynasty:'dynasty',
   bank:'bank', note_type:'note_type', printer:'printer', doc_type:'doc_type',
@@ -159,6 +170,23 @@ async function upload(file, url, extra){
   return r.json();
 }
 
+function startCapture(){
+  if(captureBusy) return;
+  captureActive = true;
+  activeCaptureItemId = null;
+  $('#captureGuide').hidden = false;
+  $('#captureIdleActions').hidden = true;
+  $('#captureActiveActions').hidden = false;
+  setGuide('front', '本次采集已开始，请先拍正面');
+}
+function finishCapture(){
+  captureActive = false;
+  activeCaptureItemId = null;
+  $('#captureGuide').hidden = true;
+  $('#captureIdleActions').hidden = false;
+  $('#captureActiveActions').hidden = true;
+  updatePickState();
+}
 function setGuide(stage, message){
   const front = $('#guideFront'), back = $('#guideBack');
   front.classList.toggle('is-active', stage === 'front');
@@ -171,7 +199,7 @@ function setGuide(stage, message){
 function updatePickState(){
   const disabled = captureBusy;
   $('#frontPick').setAttribute('aria-disabled', String(disabled));
-  $('#backPick').setAttribute('aria-disabled', String(disabled || !lastItemId));
+  $('#backPick').setAttribute('aria-disabled', String(disabled || !activeCaptureItemId));
   $('#frontPick').classList.toggle('is-busy', disabled);
   $('#backPick').classList.toggle('is-busy', disabled);
 }
@@ -192,8 +220,8 @@ function updateCardPhotoHint(id, state){
   el.hidden = !text;
 }
 async function handleLabelFile(file, position){
-  if(captureBusy || !file) return;
-  if(position === 'back' && !lastItemId){
+  if(!captureActive || captureBusy || !file) return;
+  if(position === 'back' && !activeCaptureItemId){
     feedback(false);
     toast('请先拍标签正面，建立本件草稿', false);
     return;
@@ -204,7 +232,7 @@ async function handleLabelFile(file, position){
   toast(`正在识别标签${label}…`);
   try {
     const extra = {position};
-    if(position === 'back') extra.attach_to = lastItemId;
+    if(position === 'back') extra.attach_to = activeCaptureItemId;
     const d = await upload(file, '/api/ingest/label', extra);
     if(!d) return;
     if(d.dupe){
@@ -220,16 +248,15 @@ async function handleLabelFile(file, position){
     if(d.attached){
       feedback(true);
       updateCardPhotoHint(d.item_id, d.photo_state);
-      const summary = photoSummary(d.photo_state);
-      setGuide('done', summary ? `正反面已处理：${summary}` : '标签背面已归并');
-      toast('标签背面已归并到同一件藏品' + (d.capture_saved ? '' : '（照片保存失败）'),
-            d.capture_saved !== false);
+      toast('标签背面已归并到同一件藏品，本次采集完成'
+            + (d.capture_saved ? '' : '（照片保存失败）'), d.capture_saved !== false);
+      finishCapture();
       return;
     }
-    lastItemId = d.item_id;
+    activeCaptureItemId = d.item_id;
     await addCard(d.item_id, d.fields, d);
     feedback(true);
-    setGuide('back', '请再拍同一件藏品的标签背面');
+    setGuide('back', '本次只归并到刚建立的草稿，请拍同一件藏品的标签背面');
     toast('标签正面已建立草稿，请继续拍背面' + (d.capture_saved ? '' : '（照片保存失败）'),
           d.capture_saved !== false);
   } finally {
@@ -381,6 +408,13 @@ $('#queue').addEventListener('click', e => {
   }
 });
 
+$('#startCaptureBtn').onclick = startCapture;
+$('#cancelCaptureBtn').onclick = () => {
+  if(captureBusy) return;
+  const hadDraft = !!activeCaptureItemId;
+  finishCapture();
+  toast(hadDraft ? '本次采集已结束，草稿已保留' : '已取消本次采集');
+};
 $('#labelFrontInput').onchange = e => {
   const file = e.target.files[0];
   e.target.value = '';
@@ -397,8 +431,7 @@ $('#manualBtn').onclick = async () => {
   });
   if(r.status===401) return location='/login';
   const d = await r.json();
-  if(d.ok){ lastItemId = d.item_id; addCard(d.item_id, {}, {parsed_from:'none', ref_photos:0});
-            updatePickState(); }
+  if(d.ok) addCard(d.item_id, {}, {parsed_from:'none', ref_photos:0});
 };
 </script>
 {% endblock %}

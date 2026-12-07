@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""v0.17.0 标签正反面影像专项回归（离线，不依赖外部网络与真实 OCR）。"""
+"""v0.17.1 标签正反面影像专项回归（离线，不依赖外部网络与真实 OCR）。"""
 import io
 import os
 import sys
@@ -78,7 +78,7 @@ def post_label(c, data, position="front", attach_to=None):
 
 
 with TestClient(app) as c:
-    ck("版本 0.17.0", APP_VERSION == "0.17.0", APP_VERSION)
+    ck("版本 0.17.1", APP_VERSION == "0.17.1", APP_VERSION)
     ck("管理员登录", c.post("/api/login", data={"username": "admin",
         "password": "changeme"}).json().get("ok") is True)
 
@@ -178,17 +178,23 @@ with TestClient(app) as c:
 
     # 7) 页面与缓存结构。
     page = c.get("/capture").text
+    ck("采集页默认只显示开始入口", 'id="startCaptureBtn"' in page
+       and 'id="captureGuide" aria-live="polite" hidden' in page
+       and 'id="captureActiveActions" hidden' in page)
     ck("采集页两步引导", "先拍标签正面" in page and "再拍标签背面" in page
        and "guideFront" in page and "guideBack" in page)
     ck("采集页两个独立相机输入", 'id="labelFrontInput"' in page
        and 'id="labelBackInput"' in page and "attach_to" in page)
+    ck("本次采集绑定与结束逻辑", "activeCaptureItemId" in page
+       and "function startCapture" in page and "function finishCapture" in page
+       and 'id="cancelCaptureBtn"' in page)
     detail = c.get(f"/items/{iid2}").text
     ck("档案页过滤临时照", "startsWith('label')" in detail)
     tag = c.get(f"/items/{iid2}/tag").text
     ck("展签页过滤临时照", "startsWith('label')" in tag)
-    ck("CSS 缓存键 0.17.0", "app.css?v=0.17.0" in page)
+    ck("CSS 缓存键 0.17.1", "app.css?v=0.17.1" in page)
     sw = c.get("/sw.js").text
-    ck("SW 缓存键同步", "qianbi-v0.17.0" in sw and "app.css?v=0.17.0" in sw)
+    ck("SW 缓存键同步", "qianbi-v0.17.1" in sw and "app.css?v=0.17.1" in sw)
 
-print(f"\n== v0.17.0 专项回归：{passed} 通过 / {failed} 失败 ==")
+print(f"\n== v0.17.1 专项回归：{passed} 通过 / {failed} 失败 ==")
 sys.exit(1 if failed else 0)

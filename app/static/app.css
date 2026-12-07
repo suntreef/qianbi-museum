@@ -519,6 +519,7 @@ tr.rowlink { cursor: pointer; }
 .guide-status { grid-column: 1 / -1; padding-top: var(--sp-1);
   border-top: 1px solid var(--hair); color: var(--brand-ink);
   font-size: var(--fs-xs); text-align: center; }
+.capture-action-group { display: flex; gap: var(--sp-2); width: 100%; min-width: 0; }
 .capture-actions .btn-hero { gap: 6px; padding: 0 8px; font-size: var(--fs-m); }
 .capture-actions .pick-text { white-space: nowrap; }
 .capture-actions .btn-hero[aria-disabled="true"] { opacity: .48; }
