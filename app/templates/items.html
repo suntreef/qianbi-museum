@@ -45,6 +45,7 @@
       <option value="draft">草稿</option><option value="in_stock">在库</option>
       <option value="reviewing">送评中</option><option value="exhibited">展出中</option>
       <option value="lent">借出</option><option value="lost">丢失</option><option value="retired">注销</option>
+      <option value="__confirmed">在库 / 展出（非草稿）</option>
     </select>
     <select class="input" id="fLevel"><option value="">全部等级</option></select>
     <select class="input" id="fLocation"><option value="">全部库位</option><option value="none">未入库位</option></select>
@@ -57,6 +58,7 @@
       <option value="year_desc">排序：年份 ↓</option>
       <option value="value">排序：估值 ↓</option>
       <option value="code">排序：编号 ↑</option>
+      <option value="views">排序：扫码热度 ↓</option>
     </select>
   </div>
 </section>
@@ -74,7 +76,8 @@
 </div>
 
 <!-- 统计排在 Tab 条与筛选之后（管理参考信息） -->
-<section class="statsbar" id="statsbar" style="margin-top:var(--sp-4)"></section>
+<p class="hint" style="margin:0 0 8px">下方统计卡为<strong>全库</strong>数据，点击任一卡片可直接筛选到对应藏品</p>
+<section class="statsbar" id="statsbar"></section>
 
 <section id="needPhotos" hidden style="margin-bottom:16px"></section>
 
@@ -103,6 +106,10 @@ const STATUS = {draft:'草稿', in_stock:'在库', reviewing:'送评中', exhibi
   lent:'借出', retired:'注销', consigned:'寄售(历史)', sold:'已售(历史)', lost:'丢失'};
 const PAGE = 50;
 let page = 0, lastData = null;
+let ALL_TOTAL = 0, lastHasFilter = false;
+// 统计卡直达的附加筛选（needs_photo / has_photo / has_attachment），单独记忆
+const EXTRA_KEY = 'qm_stat_extra';
+let activeExtra = localStorage.getItem(EXTRA_KEY) || '';
 const ADMIN = {{ 'true' if user and user.role == 'admin' else 'false' }};
 const esc = s => String(s ?? '').replace(/[&<>"']/g,
   c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -144,7 +151,10 @@ function restoreFilters(){
 renderHistory();
 $('#resetFilter').onclick = () => {
   FILTER_IDS.forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  activeExtra = ''; localStorage.removeItem(EXTRA_KEY);
   localStorage.removeItem(FILTER_KEY);
+  document.querySelectorAll('#statsbar .stat-card').forEach(c =>
+    c.classList.remove('active'));
   markCat();
   search(0);
 };
@@ -204,23 +214,35 @@ async function j(url, opt){
   return r.json();
 }
 
+function renderTotal(){
+  syncStatActive();
+  if(!lastData) return;
+  // 明确区分「筛选结果」与「全库统计」，避免用户看到 2 和 1 以为数据丢了
+  $('#total').textContent = lastHasFilter
+    ? `共检索到 ${lastData.total} 件藏品` + (ALL_TOTAL ? ` · 全库 ${ALL_TOTAL} 件` : '')
+    : `共 ${lastData.total} 件藏品`;
+}
+
 async function loadStats(){
   const s = await j('/api/stats');
   const np = await j('/api/needs-photos');
+  ALL_TOTAL = s.total || 0;
   let bar =
-    card(s.total, '馆藏总数') +
-    card(s.confirmed, '在库 / 展出') +
-    card(s.draft, '草稿待确认', s.draft ? 'warn' : '') +
-    card(np.count, '待补拍影像', np.count ? 'warn' : '') +
-    card(s.photos, '高清影像(张)') +
-    card(s.attachments || 0, '溯源凭证(份)') +
-    card(s.pub_views || 0, '扫码导览人次', 'gold');
+    card(s.total, '馆藏总数', '', 'total', '点击显示全部藏品（清空筛选）') +
+    card(s.confirmed, '在库 / 展出', '', 'confirmed', '点击筛选非草稿藏品') +
+    card(s.draft, '草稿待确认', s.draft ? 'warn' : '', 'draft', '点击筛选草稿') +
+    card(np.count, '待补拍影像', np.count ? 'warn' : '', 'needphoto', '点击筛选缺正/背面影像的藏品') +
+    card(s.photos, '高清影像(张)', '', 'photos', '点击筛选已有影像的藏品') +
+    card(s.attachments || 0, '溯源凭证(份)', '', 'attachments', '点击筛选有凭证的藏品') +
+    card(s.pub_views || 0, '扫码导览人次', 'gold', 'views', '点击按扫码热度排序');
   if(s.est_total)
-    bar += card('¥' + Number(s.est_total).toLocaleString(), '馆藏估值合计', 'gold');
+    bar += card('¥' + Number(s.est_total).toLocaleString(), '馆藏估值合计', 'gold', 'est', '点击按估值排序');
   $('#statsbar').innerHTML = bar;
-  function card(v, k, cls){
-    return `<div class="stat-card ${cls||''}"><div class="v">${v}</div><div class="k">${k}</div></div>`;
+  function card(v, k, cls, key, tip){
+    return `<div class="stat-card ${cls||''}" data-stat="${key}" role="button"
+      tabindex="0" title="${esc(tip)}"><div class="v">${v}</div><div class="k">${k}</div></div>`;
   }
+  renderTotal();
   const sec = $('#needPhotos'); sec.hidden = true; sec.dataset.loaded = '';
   $('#needPhotosLink').textContent = `待补拍清单（${np.count}）`;
   $('#needPhotosLink').onclick = (e) => {
@@ -237,6 +259,53 @@ async function loadStats(){
     }
   };
 }
+
+// —— 统计卡点击直达：清空现有筛选后套用对应条件 ——
+function syncStatActive(){
+  const EXTRA_MAP = {needphoto:'needs_photo', photos:'has_photo',
+                     attachments:'has_attachment'};
+  document.querySelectorAll('#statsbar .stat-card[data-stat]').forEach(c => {
+    const k = c.dataset.stat;
+    let on;
+    if(k === 'draft') on = $('#fStatus').value === 'draft';
+    else if(k === 'confirmed') on = $('#fStatus').value === '__confirmed';
+    else if(k === 'views') on = $('#fsort').value === 'views';
+    else if(k === 'est') on = $('#fsort').value === 'value';
+    else if(k === 'total') on = !lastHasFilter;
+    else on = activeExtra === (EXTRA_MAP[k] || '');
+    c.classList.toggle('active', on);
+  });
+}
+function applyStatFilter(key){
+  // 先清空搜索词 / 品类 / 维度筛选 / 排序，再套用这张卡对应的条件
+  FILTER_IDS.forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  fCategory.value = '';
+  activeExtra = '';
+  localStorage.removeItem(EXTRA_KEY);
+  let needDims = false;
+  if(key === 'confirmed'){ $('#fStatus').value = '__confirmed'; needDims = true; }
+  else if(key === 'draft'){ $('#fStatus').value = 'draft'; needDims = true; }
+  else if(key === 'needphoto') activeExtra = 'needs_photo';
+  else if(key === 'photos') activeExtra = 'has_photo';
+  else if(key === 'attachments') activeExtra = 'has_attachment';
+  else if(key === 'views'){ $('#fsort').value = 'views'; needDims = true; }
+  else if(key === 'est'){ $('#fsort').value = 'value'; needDims = true; }
+  if(activeExtra) localStorage.setItem(EXTRA_KEY, activeExtra);
+  $('#dimsPanel').hidden = !needDims;
+  saveFilters();
+  markCat();
+  search(0);
+  syncStatActive();
+}
+$('#statsbar').addEventListener('click', e => {
+  const c = e.target.closest('.stat-card[data-stat]');
+  if(c) applyStatFilter(c.dataset.stat);
+});
+$('#statsbar').addEventListener('keydown', e => {
+  if(e.key !== 'Enter' && e.key !== ' ') return;
+  const c = e.target.closest('.stat-card[data-stat]');
+  if(c){ e.preventDefault(); applyStatFilter(c.dataset.stat); }
+});
 
 async function fill(sel, type){
   const list = await j('/api/dict/' + type);
@@ -349,11 +418,15 @@ async function search(p){
     params.set('location_id', $('#fLocation').value === 'none' ? -1 : $('#fLocation').value);
   if($('#fLevel').value) params.set('level', $('#fLevel').value);
   if($('#fsort').value) params.set('sort', $('#fsort').value);
+  if(activeExtra) params.set(activeExtra, 'true');
   params.set('limit', PAGE);
   params.set('offset', page * PAGE);
   const d = await j('/api/items?' + params);
-  $('#total').textContent = `共检索到 ${d.total} 件藏品`;
+  const FILTER_KEYS = ['q','category','series','status','year_from',
+                       'year_to','location_id','level'];
+  lastHasFilter = FILTER_KEYS.some(k => params.has(k)) || !!activeExtra;
   lastData = d;
+  renderTotal();
   markCat();
   render();
 }
@@ -387,7 +460,9 @@ $('#exportBtn').onclick = e => {
   if($('#yTo').value) p.set('year_to', $('#yTo').value);
   if($('#fLocation').value)
     p.set('location_id', $('#fLocation').value === 'none' ? -1 : $('#fLocation').value);
+  if($('#fLevel').value) p.set('level', $('#fLevel').value);
   if($('#fsort').value) p.set('sort', $('#fsort').value);
+  if(activeExtra) p.set(activeExtra, 'true');
   location.href = '/api/export/xlsx?' + p;
 };
 $('#importBtn').onclick = e => { e.preventDefault(); $('#importFile').click(); };

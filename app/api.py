@@ -67,13 +67,17 @@ _SORTS = {
     "year_desc": "year_sort IS NULL, year_sort DESC",
     "value": "est_value IS NULL, est_value DESC",
     "code": "item_code ASC",
+    "views": "pub_views IS NULL, pub_views DESC",   # 统计卡「扫码导览人次」→ 按热度排
 }
 
 
 def _item_filters(conn, q, category, series, note_type, bank, printer, doc_type,
-                  dynasty, status, level, location_id, year_from, year_to):
+                  dynasty, status, level, location_id, year_from, year_to,
+                  needs_photo: bool = False, has_photo: bool = False,
+                  has_attachment: bool = False):
     """检索条件构造（列表检索与 Excel 导出共用一套语义）。
-    返回 (where, vals)；q 命中全文索引且为空时返回 None（确认无结果）。"""
+    返回 (where, vals)；q 命中全文索引且为空时返回 None（确认无结果）。
+    末尾三个布尔筛选供「统计卡点击直达」使用，默认关闭，不影响既有调用。"""
     where, vals = ["1=1"], []
     if q:
         ids = models.fts_search_ids(conn, q)
@@ -93,9 +97,26 @@ def _item_filters(conn, q, category, series, note_type, bank, printer, doc_type,
                    ("note_type", note_type), ("bank", bank), ("printer", printer),
                    ("doc_type", doc_type), ("dynasty", dynasty), ("status", status),
                    ("level", level)):
-        if v:
+        if not v:
+            continue
+        if col == "status" and v == "__confirmed":
+            # 统计卡「在库 / 展出」= /api/stats 的 confirmed（status != 'draft'）
+            where.append("status != 'draft'")
+        else:
             where.append(f"{col} = ?")
             vals.append(v)
+    if needs_photo:
+        # 与 /api/needs-photos 完全同口径：仅 draft / in_stock，缺 front 或 back 之一
+        where.append(
+            "id IN (SELECT x.id FROM item x "
+            "LEFT JOIN photo p ON p.item_id = x.id AND p.origin = 'archive' "
+            "WHERE x.status IN ('draft','in_stock') GROUP BY x.id "
+            "HAVING COALESCE(SUM(p.shot_type = 'front'), 0) = 0 "
+            "    OR COALESCE(SUM(p.shot_type = 'back'), 0) = 0)")
+    if has_photo:
+        where.append("id IN (SELECT item_id FROM photo WHERE origin = 'archive')")
+    if has_attachment:
+        where.append("id IN (SELECT item_id FROM attachment)")
     if year_from is not None:
         where.append("year_sort >= ?")
         vals.append(year_from)
@@ -364,12 +385,15 @@ def search_items(request: Request, q: Optional[str] = None,
                  level: Optional[str] = None, location_id: Optional[int] = None,
                  year_from: Optional[int] = None, year_to: Optional[int] = None,
                  sort: Optional[str] = None,
+                 needs_photo: bool = False, has_photo: bool = False,
+                 has_attachment: bool = False,
                  limit: int = 50, offset: int = 0,
                  user: dict = Depends(require_any)):
     with get_conn() as conn:
         f = _item_filters(conn, q, category, series, note_type, bank, printer,
                           doc_type, dynasty, status, level, location_id,
-                          year_from, year_to)
+                          year_from, year_to, needs_photo, has_photo,
+                          has_attachment)
         if f is None:
             return {"ok": True, "total": 0, "items": []}
         where, vals = f
@@ -627,6 +651,8 @@ def export_xlsx(request: Request, q: Optional[str] = None,
                 level: Optional[str] = None, location_id: Optional[int] = None,
                 year_from: Optional[int] = None, year_to: Optional[int] = None,
                 sort: Optional[str] = None,
+                needs_photo: bool = False, has_photo: bool = False,
+                has_attachment: bool = False,
                 _: dict = Depends(require_admin)):
     """按当前筛选条件导出（与检索页同一套筛选语义），不带参数=导全部。"""
     wb = Workbook()
@@ -636,9 +662,10 @@ def export_xlsx(request: Request, q: Optional[str] = None,
     with get_conn() as conn:
         f = _item_filters(conn, q, category, series, note_type, bank, printer,
                           doc_type, dynasty, status, level, location_id,
-                          year_from, year_to)
+                          year_from, year_to, needs_photo, has_photo,
+                          has_attachment)
         if f is None:
-            rows = []
+            rows = []   # 导出分支
         else:
             where, vals = f
             order = _SORTS.get(sort or "", "id DESC")
