@@ -11,7 +11,10 @@ from ..config import PHOTO_DIR
 
 MAX_DIM = 2000
 # 白名单：既防手滑，也防 shot_type 拼进文件名造成路径穿越
-SHOT_TYPES = ("front", "back", "edge", "detail", "label", "holder", "reference")
+SHOT_TYPES = (
+    "front", "back", "edge", "detail", "label", "label_front", "label_back",
+    "holder", "reference",
+)
 
 
 def ahash(img: Image.Image) -> Optional[str]:

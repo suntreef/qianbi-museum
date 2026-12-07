@@ -36,10 +36,132 @@ def _now() -> str:
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
-def ingest_label(image_bytes: bytes, dual_ocr: bool = False) -> dict:
-    """处理一张评级标签照片，返回识别结果与草稿 item_id。
-    dual_ocr=True（批量队列用）：Indra 快速引擎与 RapidOCR 双跑，
-    字段取并集（RapidOCR 优先）——批量字段完整度更高。"""
+TEMP_SHOT_TYPES = {"front": "label_front", "back": "label_back"}
+
+
+def _has_official_photo(conn, item_id: int, shot_type: str) -> bool:
+    return bool(conn.execute(
+        """SELECT 1 FROM photo
+           WHERE item_id=? AND shot_type=? AND origin='archive'
+             AND NULLIF(TRIM(COALESCE(source_url,'')),'') IS NOT NULL
+           LIMIT 1""",
+        (item_id, shot_type)).fetchone())
+
+
+def _save_temp_capture(conn, item_id: int, data: bytes, position: str) -> bool:
+    """保存现场标签照；有官方图时保留为 label_* 备查，无官方图时提升为正反面。"""
+    meta = photos.save_image(data, item_id, TEMP_SHOT_TYPES[position], origin="archive")
+    if not meta:
+        return False
+    conn.execute(
+        """INSERT INTO photo(item_id, shot_type, origin, file_path, exif_time, phash)
+           VALUES(?,?,?,?,?,?)""",
+        (item_id, meta["shot_type"], meta["origin"], meta["file_path"],
+         meta["exif_time"], meta["phash"]))
+    return True
+
+
+def _save_official_photo(conn, item_id: int, data: bytes,
+                         shot_type: str, source_url: str) -> Optional[str]:
+    """官网图作为正式档案图；source_url 是官方来源标记，用于逐面优先。"""
+    if _has_official_photo(conn, item_id, shot_type):
+        return None
+    # 仍用 reference 分支过滤官网页面里的小图标，但入库后标记为 archive 正反面。
+    meta = photos.save_image(data, item_id, shot_type, origin="reference")
+    if not meta:
+        return None
+    conn.execute(
+        """INSERT INTO photo(item_id, shot_type, origin, source_url,
+           fetched_at, file_path, phash) VALUES(?,?,?,?,?,?,?)""",
+        (item_id, shot_type, "archive", source_url, _now(),
+         meta["file_path"], meta["phash"]))
+    return meta["file_path"]
+
+
+def _photo_state(conn, item_id: int) -> dict:
+    row = conn.execute(
+        """SELECT
+             COALESCE(SUM(shot_type='front' AND origin='archive'
+                          AND NULLIF(TRIM(COALESCE(source_url,'')),'') IS NOT NULL),0) AS official_front,
+             COALESCE(SUM(shot_type='back' AND origin='archive'
+                          AND NULLIF(TRIM(COALESCE(source_url,'')),'') IS NOT NULL),0) AS official_back,
+             COALESCE(SUM(shot_type='front' AND origin='archive'),0) AS active_front,
+             COALESCE(SUM(shot_type='back' AND origin='archive'),0) AS active_back
+           FROM photo WHERE item_id=?""", (item_id,)).fetchone()
+    return {k: bool(row[k]) for k in
+            ("official_front", "official_back", "active_front", "active_back")}
+
+
+def reconcile_photo_sides(conn, item_id: int) -> dict:
+    """逐面执行「官方图优先，无官方图才展示采集照」。
+
+    - 有官方图：同面的非官方正式图降级为 label_*，继续留档但不展示；
+    - 无官方图：该面没有正式图时，把最早的一张 label_* 提升为 front/back；
+    - 该面已有正式图时不重复提升，避免一张面出现多张主图。
+    """
+    for side in ("front", "back"):
+        label_side = "label_" + side
+        if _has_official_photo(conn, item_id, side):
+            conn.execute(
+                """UPDATE photo SET shot_type=?
+                   WHERE item_id=? AND shot_type=? AND origin='archive'
+                     AND NULLIF(TRIM(COALESCE(source_url,'')),'') IS NULL""",
+                (label_side, item_id, side))
+        else:
+            formal = conn.execute(
+                """SELECT 1 FROM photo
+                   WHERE item_id=? AND shot_type=? AND origin='archive'
+                     AND NULLIF(TRIM(COALESCE(source_url,'')),'') IS NULL
+                   LIMIT 1""",
+                (item_id, side)).fetchone()
+            if not formal:
+                conn.execute(
+                    """UPDATE photo SET shot_type=?
+                       WHERE id=(SELECT id FROM photo
+                                 WHERE item_id=? AND shot_type=? AND origin='archive'
+                                 ORDER BY id LIMIT 1)""",
+                    (side, item_id, label_side))
+    return _photo_state(conn, item_id)
+
+
+def _merge_attached_fields(conn, item_id: int, fields: dict,
+                           cert_url: Optional[str], ocr_text: Optional[str]) -> None:
+    """背面标签归并时只补空字段，不覆盖正面已识别或人工核对过的值。"""
+    row = conn.execute("SELECT * FROM item WHERE id=?", (item_id,)).fetchone()
+    if not row:
+        return
+    merged = dict(row)
+    sets, vals = [], []
+    for key in FIELD_WHITELIST:
+        if key == "notes":
+            continue
+        value = fields.get(key)
+        if value not in (None, "") and merged.get(key) in (None, ""):
+            sets.append(f"{key}=?")
+            vals.append(value)
+            merged[key] = value
+    if cert_url and not merged.get("cert_url"):
+        sets.append("cert_url=?")
+        vals.append(cert_url)
+        merged["cert_url"] = cert_url
+    if ocr_text and not merged.get("notes"):
+        sets.append("notes=?")
+        vals.append(f"标签OCR原文：{ocr_text[:200]}")
+        merged["notes"] = vals[-1]
+    if sets:
+        conn.execute(f"UPDATE item SET {', '.join(sets)} WHERE id=?", [*vals, item_id])
+        models.fts_sync(conn, item_id, merged)
+
+
+def ingest_label(image_bytes: bytes, dual_ocr: bool = False,
+                 position: str = "front", attach_to: Optional[int] = None) -> dict:
+    """处理一张评级标签照片。
+
+    position=front 新建草稿；position=back + attach_to 归并到最近正面草稿。
+    现场标签照始终入库：无官方图时提升为 front/back，有官方图时保留为
+    label_front/label_back 备查且不进入展示层。
+    """
+    position = position if position in TEMP_SHOT_TYPES else "front"
     tmp_dir = PHOTO_DIR / "_tmp"
     tmp_dir.mkdir(parents=True, exist_ok=True)
     tmp = tmp_dir / f"{uuid4().hex}.jpg"
@@ -53,34 +175,36 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False) -> dict:
             qr_url = None
 
         with get_conn() as conn:
+            target = None
+            if attach_to:
+                target = conn.execute(
+                    "SELECT * FROM item WHERE id=?", (attach_to,)).fetchone()
+                if not target:
+                    return {"ok": False, "error": "要归并的草稿不存在，请先拍标签正面"}
+
             # ① 二维码 → 证书页抓取 → 规则解析
-            #    微信分享码等非证书域名直接跳过抓取（纯 OCR）
             if qr_url and is_non_cert_url(qr_url):
                 qr_url = None
 
             if qr_url and qr_url.startswith("http"):
-                # URL 结构本身可携带字段（PMG certlookup/{编号}/{分数}、华夏 /c/{编号}——
-                # 页面有 Cloudflare 或为前端 SPA 空壳时，URL 拦不住）
                 url_fields = rules.parse_cert_url(qr_url)
                 page = webfetch.fetch_page(qr_url)
                 if page:
                     final_u = page["url_final"]
                     for k, v in rules.parse_cert_url(final_u).items():
                         url_fields.setdefault(k, v)
-                    # 若被重定向到登录跳板页（如 7788 Localstoragelogin），保留原始二维码链接更直观
-                    if ("login" in final_u.lower() or "signin" in final_u.lower()) and webfetch.is_public_url(qr_url):
+                    if (("login" in final_u.lower() or "signin" in final_u.lower())
+                            and webfetch.is_public_url(qr_url)):
                         cert_url = qr_url
                     else:
                         cert_url = final_u
                     text = webfetch.extract_text(page["html"])
                     if webfetch.is_spa_shell(text, page["html"]):
-                        # 华夏等前端 Vue 空壳页（返回 200 但全是 {{QueryResult.xxx}}）：
-                        # 不抓空壳里的占位装饰图，退回 URL 字段 + 标签 OCR 合并
                         fields.update(url_fields)
                         parsed_from = "qr_url" if url_fields else "none"
                         conn.execute(
                             "INSERT INTO cert_fetch(item_id, adapter, url, ok, message) VALUES(?,?,?,?,?)",
-                            (None, "rules", cert_url, 0, "前端动态渲染空壳"
+                            (attach_to, "rules", cert_url, 0, "前端动态渲染空壳"
                              + ("，字段取自URL" if url_fields else "")))
                     else:
                         page_html = page["html"]
@@ -90,7 +214,7 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False) -> dict:
                         parsed_from = "qr_cert"
                         conn.execute(
                             "INSERT INTO cert_fetch(item_id, adapter, url, ok, message) VALUES(?,?,?,?,?)",
-                            (None, "rules", cert_url, 1, f"文本{len(text)}字"))
+                            (attach_to, "rules", cert_url, 1, f"文本{len(text)}字"))
                 else:
                     if webfetch.is_public_url(qr_url):
                         cert_url = qr_url
@@ -98,12 +222,10 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False) -> dict:
                     parsed_from = "qr_url" if url_fields else "none"
                     conn.execute(
                         "INSERT INTO cert_fetch(item_id, adapter, url, ok, message) VALUES(?,?,?,?,?)",
-                        (None, "rules", qr_url, 0, "抓取失败或非公网地址"
+                        (attach_to, "rules", qr_url, 0, "抓取失败或非公网地址"
                          + ("，字段取自URL" if url_fields else "")))
 
-            # ② OCR 兜底（二维码读不出、页面 403 或前端空壳）；
-            #    OCR 字段优先（更具体），但 cert_no/grade 等 URL 结构化字段
-            #    不可被 OCR 的猜测值覆盖（实测：条码数字会被截断误认、冠字号易混淆）
+            # ② OCR 兜底；URL 结构化字段优先，避免 OCR 猜测覆盖编号/分数。
             if parsed_from in ("none", "qr_url") or not fields:
                 ocr_text = ocr.read_text(tmp)
                 if ocr_text:
@@ -118,17 +240,20 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False) -> dict:
                     fields = merged
                     parsed_from = "ocr_label"
 
-            # ③ 评级编号重复拦截（防同一件币录两次）
+            # ③ 评级编号重复拦截；归并到自身时允许同一编号。
             cert_no = fields.get("cert_no")
             if cert_no:
+                if target and target["cert_no"] and target["cert_no"] != cert_no:
+                    return {"ok": False,
+                            "error": f"二维码编号 {cert_no} 与当前草稿 {target['cert_no']} 不一致，未归并"}
                 dup = conn.execute(
-                    "SELECT id, item_code, name FROM item WHERE cert_no=?",
-                    (cert_no,)).fetchone()
+                    "SELECT id, item_code, name FROM item WHERE cert_no=? AND id<>?",
+                    (cert_no, attach_to or 0)).fetchone()
                 if dup:
                     return {"ok": False, "dupe": True, "cert_no": cert_no,
                             "existing": dict(dup)}
 
-            # ③.5 域名台账 → 自动识别评级公司（URL 域名权威优先于 OCR 文本猜测）
+            # ③.5 域名台账 → 自动识别评级公司。
             url_for_co = cert_url or (qr_url if qr_url and qr_url.startswith("http") else None)
             if url_for_co:
                 gc = company_for_url(url_for_co)
@@ -137,60 +262,63 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False) -> dict:
             elif fields.get("grade_co") == "PCGS" and fields.get("cert_no"):
                 cert_url = f"https://www.pcgs.com/banknotecert/{fields['cert_no']}"
 
-            # ④ 建草稿档案
-            cur = conn.execute(
-                """INSERT INTO item(status, cert_no, cert_url, grade_co, grade_raw, grade_scale, name,
-                    category, dynasty, bank, note_type, series, printer, doc_type,
-                    denomination, era, variety, year_text, year_sort, serial_no, catalog_ref, notes)
-                    VALUES('draft',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                (fields.get("cert_no"), cert_url, fields.get("grade_co"),
-                 fields.get("grade_raw"), fields.get("grade_scale"), fields.get("name"),
-                 fields.get("category"), fields.get("dynasty"), fields.get("bank"),
-                 fields.get("note_type"), fields.get("series"), fields.get("printer"),
-                 fields.get("doc_type"), fields.get("denomination"), fields.get("era"),
-                 fields.get("variety"), fields.get("year_text"), fields.get("year_sort"),
-                 fields.get("serial_no"), fields.get("catalog_ref"), None))
-            item_id = cur.lastrowid
-            models.fts_sync(conn, item_id, fields)
+            quality = sum(1 for k in ("name", "bank", "denomination", "year_text",
+                                      "grade_raw", "serial_no", "catalog_ref",
+                                      "cert_no") if fields.get(k))
+            # 正面信息过少时不建空草稿；背面即使信息少也必须归并保存。
+            if not attach_to and quality < 2 and not fields.get("cert_no"):
+                return {"ok": False, "low_quality": True,
+                        "grade_co": fields.get("grade_co"),
+                        "hint": "这张照片识别信息少，请先拍信息完整的一面"}
+
+            # ④ 正面建草稿；背面归并到指定草稿并只补空字段。
+            if attach_to:
+                item_id = attach_to
+                _merge_attached_fields(conn, item_id, fields, cert_url, ocr_text)
+            else:
+                cur = conn.execute(
+                    """INSERT INTO item(status, cert_no, cert_url, grade_co, grade_raw, grade_scale, name,
+                        category, dynasty, bank, note_type, series, printer, doc_type,
+                        denomination, era, variety, year_text, year_sort, serial_no, catalog_ref, notes)
+                        VALUES('draft',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    (fields.get("cert_no"), cert_url, fields.get("grade_co"),
+                     fields.get("grade_raw"), fields.get("grade_scale"), fields.get("name"),
+                     fields.get("category"), fields.get("dynasty"), fields.get("bank"),
+                     fields.get("note_type"), fields.get("series"), fields.get("printer"),
+                     fields.get("doc_type"), fields.get("denomination"), fields.get("era"),
+                     fields.get("variety"), fields.get("year_text"), fields.get("year_sort"),
+                     fields.get("serial_no"), fields.get("catalog_ref"), None))
+                item_id = cur.lastrowid
+                if ocr_text:
+                    conn.execute("UPDATE item SET notes=? WHERE id=?",
+                                 (f"标签OCR原文：{ocr_text[:200]}", item_id))
+                models.fts_sync(conn, item_id, fields)
+
             conn.execute(
                 "INSERT INTO recognition(item_id, engine, raw_json) VALUES(?,?,?)",
                 (item_id, parsed_from, json.dumps(
-                    {"fields": fields, "qr_url": qr_url,
+                    {"fields": fields, "qr_url": qr_url, "position": position,
                      "page_text": (webfetch.extract_text(page_html) if page_html else ocr_text or "")[:2000]},
                     ensure_ascii=False)))
-            if ocr_text:
-                conn.execute("UPDATE item SET notes=? WHERE id=?",
-                             (f"标签OCR原文：{ocr_text[:200]}", item_id))
 
-            # ⑤ 证书页有照片 → 下载原图存为「参考图」（最多 2 张）
+            # ⑤ 现场标签照先入库，再下载官方图，最后按面执行官方优先规则。
+            capture_saved = _save_temp_capture(conn, item_id, image_bytes, position)
             ref_saved = 0
             ref_urls = []
             if page_html and cert_url:
-                for img_url in webfetch.extract_image_urls(page_html, cert_url):
-                    if ref_saved >= 2:
+                for idx, img_url in enumerate(webfetch.extract_image_urls(page_html, cert_url)):
+                    if ref_saved >= 2 or idx >= 2:
                         break
                     img = webfetch.fetch_image(img_url)
                     if not img:
                         continue
-                    meta = photos.save_image(img, item_id, "reference", origin="reference")
-                    if meta:
-                        conn.execute(
-                            """INSERT INTO photo(item_id, shot_type, origin, source_url,
-                               fetched_at, file_path, phash) VALUES(?,?,?,?,?,?,?)""",
-                            (item_id, "reference", "reference", img_url,
-                             _now(), meta["file_path"], meta["phash"]))
+                    side = "front" if idx == 0 else "back"
+                    saved_path = _save_official_photo(conn, item_id, img, side, img_url)
+                    if saved_path:
                         ref_saved += 1
-                        ref_urls.append(f"/media/{meta['file_path']}")
-
-        # 识别质量评估：实质字段极少且无编号 → 提示前端归并为上一件的补充照片
-        # （员工逐件拍正/背两张标签，第二张常只是公司 logo 面）
-        quality = sum(1 for k in ("name", "bank", "denomination", "year_text",
-                                  "grade_raw", "serial_no", "catalog_ref",
-                                  "cert_no") if fields.get(k))
-        if quality < 2 and not fields.get("cert_no"):
-            return {"ok": False, "low_quality": True,
-                    "grade_co": fields.get("grade_co"),
-                    "hint": "这张照片识别信息少，已作为上一件的补充照片保存"}
+                        thumb = photos.ensure_thumb(saved_path)
+                        ref_urls.append(f"/media/{thumb or saved_path}")
+            photo_state = reconcile_photo_sides(conn, item_id)
 
         lookup_url = None
         if parsed_from != "qr_cert":
@@ -199,7 +327,9 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False) -> dict:
         return {"ok": True, "item_id": item_id, "fields": fields,
                 "parsed_from": parsed_from, "cert_url": cert_url,
                 "ref_photos": ref_saved, "ref_photo_urls": ref_urls,
-                "qr_url": qr_url, "lookup_url": lookup_url}
+                "qr_url": qr_url, "lookup_url": lookup_url,
+                "position": position, "attached": bool(attach_to),
+                "capture_saved": capture_saved, "photo_state": photo_state}
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -218,7 +348,8 @@ def attach_photo(item_id: int, data: bytes, shot_type: str) -> dict:
                VALUES(?,?,?,?,?,?)""",
             (item_id, meta["shot_type"], meta["origin"], meta["file_path"],
              meta["exif_time"], meta["phash"]))
-        return {"ok": True, "similar": similar}
+        photo_state = reconcile_photo_sides(conn, item_id)
+        return {"ok": True, "similar": similar, "photo_state": photo_state}
 
 
 def create_manual(fields: dict) -> int:

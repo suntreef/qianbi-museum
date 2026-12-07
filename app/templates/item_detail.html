@@ -436,6 +436,8 @@ function setStagePhoto(url){
 }
 
 function renderPhotos(photos){
+  // label_* 是官方图存在时保留的现场采集照，仅备查，不进入展示层。
+  photos = (photos || []).filter(p => !String(p.shot_type || '').startsWith('label'));
   const row = $('#photoRow');
   row.innerHTML = '';
   photoUrls = photos.map(p => p.url);   // 灯箱 ←→ 切换用

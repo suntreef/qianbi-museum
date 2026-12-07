@@ -6,6 +6,18 @@
     <p class="sub">拍标签出确认卡：核对信息 → 拍正反面 → 确认入库。识别不出的字段先空着——宁空勿错。</p>
   </div>
 </div>
+<div class="capture-guide" aria-live="polite">
+  <div class="guide-step is-active" id="guideFront">
+    <span class="step-no">1</span>
+    <div><b>先拍标签正面</b><small>识别字段与二维码</small></div>
+  </div>
+  <span class="guide-arrow">→</span>
+  <div class="guide-step" id="guideBack">
+    <span class="step-no">2</span>
+    <div><b>再拍标签背面</b><small>自动归并到同一件</small></div>
+  </div>
+  <span class="guide-status" id="guideStatus">请先拍正面</span>
+</div>
 <div id="draftPanel" class="draft-panel" hidden>
   <div class="draft-head">
     <b><svg class="ic"><use href="#i-clipboard"/></svg>待确认草稿 <span id="draftCount" class="badge">0</span></b>
@@ -16,11 +28,18 @@
 
 <div id="queue"></div>
 
-<nav class="fab-bar">
-  <label class="btn-hero primary"><svg class="ic"><use href="#i-camera"/></svg>拍标签录入
-    <input type="file" accept="image/*" capture="environment" multiple hidden id="labelInput">
+<nav class="fab-bar capture-actions">
+  <label class="btn-hero primary" id="frontPick">
+    <svg class="ic"><use href="#i-camera"/></svg><span class="pick-text">① 拍标签正面</span>
+    <input type="file" accept="image/*" capture="environment" hidden id="labelFrontInput">
   </label>
-  <button class="btn-hero" id="manualBtn"><svg class="ic"><use href="#i-file"/></svg>手动录入</button>
+  <label class="btn-hero" id="backPick" aria-disabled="true">
+    <svg class="ic"><use href="#i-camera"/></svg><span class="pick-text">② 拍标签背面</span>
+    <input type="file" accept="image/*" capture="environment" hidden id="labelBackInput">
+  </label>
+  <button class="btn-hero manual-action" id="manualBtn">
+    <svg class="ic"><use href="#i-file"/></svg><span class="pick-text">手动录入</span>
+  </button>
 </nav>
 
 <template id="cardTpl">
@@ -63,6 +82,7 @@
         <img class="back-img" hidden alt="">
       </label>
     </div>
+    <div class="photo-hint" data-photo-hint></div>
     <div class="warn" data-warn="front" hidden></div>
     <div class="warn" data-warn="back" hidden></div>
     <div class="btns">
@@ -91,7 +111,8 @@ function feedback(good = true) {
   if (navigator.vibrate) navigator.vibrate(good ? 28 : [60, 40, 60]);
   beep(good ? 1250 : 520);
 }
-let lastItemId = null;   // 最近一次建档：低质量照片归并到它
+let lastItemId = null;   // 最近一次正面建档：背面标签归并到它
+let captureBusy = false;
 const DICT_FIELDS = {category:'category', series:'series', dynasty:'dynasty',
   bank:'bank', note_type:'note_type', printer:'printer', doc_type:'doc_type',
   grade_co:'grade_co'};
@@ -138,38 +159,82 @@ async function upload(file, url, extra){
   return r.json();
 }
 
-async function handleLabelFiles(files){
-  let i = 0, ok = 0, dup = 0, merged = 0;
-  for(const f of files){
-    i++;
-    toast(`识别中 ${i}/${files.length}：` + f.name);
-    const d = await upload(f, '/api/ingest/label');
+function setGuide(stage, message){
+  const front = $('#guideFront'), back = $('#guideBack');
+  front.classList.toggle('is-active', stage === 'front');
+  front.classList.toggle('is-done', stage === 'back' || stage === 'done');
+  back.classList.toggle('is-active', stage === 'back');
+  back.classList.toggle('is-done', stage === 'done');
+  $('#guideStatus').textContent = message || '';
+  updatePickState();
+}
+function updatePickState(){
+  const disabled = captureBusy;
+  $('#frontPick').setAttribute('aria-disabled', String(disabled));
+  $('#backPick').setAttribute('aria-disabled', String(disabled || !lastItemId));
+  $('#frontPick').classList.toggle('is-busy', disabled);
+  $('#backPick').classList.toggle('is-busy', disabled);
+}
+function photoSummary(state){
+  if(!state) return '';
+  const parts = [];
+  if(state.active_front) parts.push(state.official_front ? '正面·官方图' : '正面·采集照');
+  if(state.active_back) parts.push(state.official_back ? '背面·官方图' : '背面·采集照');
+  return parts.join(' / ');
+}
+function updateCardPhotoHint(id, state){
+  const card = [...document.querySelectorAll('#queue .card')]
+    .find(el => Number(el.dataset.id) === Number(id));
+  if(!card) return;
+  const text = photoSummary(state);
+  const el = card.querySelector('[data-photo-hint]');
+  el.textContent = text ? `标签影像已入库：${text}` : '';
+  el.hidden = !text;
+}
+async function handleLabelFile(file, position){
+  if(captureBusy || !file) return;
+  if(position === 'back' && !lastItemId){
+    feedback(false);
+    toast('请先拍标签正面，建立本件草稿', false);
+    return;
+  }
+  captureBusy = true;
+  updatePickState();
+  const label = position === 'front' ? '正面' : '背面';
+  toast(`正在识别标签${label}…`);
+  try {
+    const extra = {position};
+    if(position === 'back') extra.attach_to = lastItemId;
+    const d = await upload(file, '/api/ingest/label', extra);
     if(!d) return;
     if(d.dupe){
-      dup++;
       feedback(false);
       toast(`重复：编号 ${d.cert_no} 已入库（${d.existing.item_code||''} ${d.existing.name||''}）`, false);
-      continue;
+      return;
     }
-    // 低质量识别（只有公司 logo 面等信息少的一面）→ 归并为上一件的补充照片
-    if(d.low_quality){
-      if(lastItemId){
-        await upload(f, `/api/items/${lastItemId}/photos`, {shot_type: 'label'});
-        merged++;
-        toast(d.hint, false);
-        continue;
-      }
-      toast('这张照片识别信息少，请先拍信息完整的一面', false);
-      continue;
+    if(!d.ok){
+      feedback(false);
+      toast(d.error || d.hint || '识别失败，请重拍或手动录入', false);
+      return;
     }
-    if(d.ok){ ok++; lastItemId = d.item_id; await addCard(d.item_id, d.fields, d); }
-    else toast('识别失败，请重拍或手动录入', false);
-  }
-  if(files.length > 1){
-    let msg = `批量识别完成：${ok} 件待确认`;
-    if(dup) msg += `，${dup} 件重复已拦截`;
-    if(merged) msg += `，${merged} 张归并为补充照片`;
-    toast(msg, ok + dup + merged === files.length);
+    if(d.attached){
+      feedback(true);
+      updateCardPhotoHint(d.item_id, d.photo_state);
+      const summary = photoSummary(d.photo_state);
+      setGuide('done', summary ? `正反面已处理：${summary}` : '标签背面已归并');
+      toast('标签背面已归并到同一件藏品' + (d.capture_saved ? '' : '（照片保存失败）'),
+            d.capture_saved !== false);
+      return;
+    }
+    lastItemId = d.item_id;
+    await addCard(d.item_id, d.fields, d);
+    feedback(true);
+    setGuide('back', '请再拍同一件藏品的标签背面');
+    toast('标签正面已建立草稿，请继续拍背面' + (d.capture_saved ? '' : '（照片保存失败）'),
+          d.capture_saved !== false);
+  } finally {
+    captureBusy = false;
+    updatePickState();
   }
 }
 
@@ -188,7 +253,7 @@ async function addCard(id, f, meta){
   const card = node.querySelector('.card');
   card.dataset.id = id;
   card.querySelector('.badge').textContent =
-    (BADGE[meta.parsed_from] || '') + (meta.ref_photos ? ` · 官网参考图×${meta.ref_photos}` : '');
+    (BADGE[meta.parsed_from] || '') + (meta.ref_photos ? ` · 官方图×${meta.ref_photos}` : '');
   for(const key in DICT_FIELDS)
     await fillSelect(card.querySelector(`[name="${key}"]`),
                      await loadDict(DICT_FIELDS[key]), f[key]);
@@ -222,7 +287,7 @@ async function addCard(id, f, meta){
   if(meta.ref_photo_urls && meta.ref_photo_urls.length){
     const row = document.createElement('div');
     row.className = 'refrow';
-    row.innerHTML = '<span class="hint">官网图（无用可忽略，编辑页可删）：</span>';
+    row.innerHTML = '<span class="hint">官方图已作为对应面主图；无官方图的一面使用采集照：</span>';
     for(const u of meta.ref_photo_urls){
       const img = document.createElement('img');
       img.src = u; img.className = 'refthumb';
@@ -252,6 +317,7 @@ async function addCard(id, f, meta){
     toast('已跳过（草稿保留，可在后台继续处理）');
   };
   $('#queue').prepend(node);
+  updateCardPhotoHint(id, meta.photo_state);
 }
 
 async function confirmCard(card, id){
@@ -315,14 +381,24 @@ $('#queue').addEventListener('click', e => {
   }
 });
 
-$('#labelInput').onchange = e => { handleLabelFiles([...e.target.files]); e.target.value=''; };
+$('#labelFrontInput').onchange = e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  handleLabelFile(file, 'front');
+};
+$('#labelBackInput').onchange = e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  handleLabelFile(file, 'back');
+};
 $('#manualBtn').onclick = async () => {
   const r = await fetch('/api/items', {
     method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'
   });
   if(r.status===401) return location='/login';
   const d = await r.json();
-  if(d.ok){ lastItemId = d.item_id; addCard(d.item_id, {}, {parsed_from:'none', ref_photos:0}); }
+  if(d.ok){ lastItemId = d.item_id; addCard(d.item_id, {}, {parsed_from:'none', ref_photos:0});
+            updatePickState(); }
 };
 </script>
 {% endblock %}

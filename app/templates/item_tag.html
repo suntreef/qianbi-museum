@@ -103,8 +103,10 @@ function pubCode(d){
 function renderTag(d){
   const code = pubCode(d);
   const qrUrl = currentBase() + '/pub/item/' + encodeURIComponent(code) + PUB_QUERY;
-  const photo = (d.photos || []).find(p => p.origin === 'archive' && p.shot_type === 'front')
-             || (d.photos || []).find(p => p.origin === 'archive') || (d.photos || [])[0];
+  const visiblePhotos = (d.photos || []).filter(
+    p => !String(p.shot_type || '').startsWith('label'));
+  const photo = visiblePhotos.find(p => p.origin === 'archive' && p.shot_type === 'front')
+             || visiblePhotos.find(p => p.origin === 'archive') || visiblePhotos[0];
   const meta = [d.dynasty, d.bank, d.note_type, d.era, d.denomination,
                 d.year_text, d.grade_co && (d.grade_co + ' ' + (d.grade_raw||''))]
     .filter(Boolean).map(s => esc(String(s))).join(' · ');

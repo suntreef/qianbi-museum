@@ -28,7 +28,8 @@ from .services import intro as services_intro
 from .services import textfix
 from .auth import COOKIE, hash_password, login_user, make_token, require_role
 from .config import APP_VERSION, BATCH_DIR, COOKIE_SECURE, DATA_DIR, PHOTO_DIR, PUB_TOKEN
-from .ingest import attach_photo, confirm_item, create_manual, ingest_label
+from .ingest import (attach_photo, confirm_item, create_manual, ingest_label,
+                     reconcile_photo_sides)
 from .models import get_conn, get_setting, set_setting
 from .services import photos
 
@@ -322,6 +323,8 @@ def delete_dict(entry_id: int, _: dict = Depends(require_admin)):
 
 @router.post("/ingest/label")
 async def ingest_label_ep(photo: UploadFile = File(...),
+                          position: str = Form("front"),
+                          attach_to: Optional[int] = Form(None),
                           user: dict = Depends(require_staff)):
     if photo.size and photo.size > UPLOAD_MAX:
         raise HTTPException(413, "图片太大（限 16MB）")
@@ -330,7 +333,8 @@ async def ingest_label_ep(photo: UploadFile = File(...),
         raise HTTPException(400, "空文件")
     if len(data) > UPLOAD_MAX:
         raise HTTPException(413, "图片太大（限 16MB）")
-    return await run_in_threadpool(ingest_label, data)
+    return await run_in_threadpool(
+        ingest_label, data, dual_ocr=False, position=position, attach_to=attach_to)
 
 
 @router.post("/items/{item_id}/photos")
@@ -405,6 +409,7 @@ def search_items(request: Request, q: Optional[str] = None,
             f"""SELECT i.*,
                    (SELECT p.file_path FROM photo p
                      WHERE p.item_id = i.id AND p.origin = 'archive'
+                       AND p.shot_type NOT LIKE 'label%'
                      ORDER BY CASE p.shot_type WHEN 'front' THEN 0
                               WHEN 'back' THEN 1 ELSE 2 END, p.id
                      LIMIT 1) AS thumb_path
@@ -509,11 +514,13 @@ def delete_item(item_id: int, _: dict = Depends(require_admin)):
 @router.delete("/photos/{photo_id}")
 def delete_photo(photo_id: int, _: dict = Depends(require_staff)):
     with get_conn() as conn:
-        row = conn.execute("SELECT file_path FROM photo WHERE id=?",
+        row = conn.execute("SELECT item_id, file_path FROM photo WHERE id=?",
                            (photo_id,)).fetchone()
         if not row:
             raise HTTPException(404, "照片不存在")
         conn.execute("DELETE FROM photo WHERE id=?", (photo_id,))
+        # 删除官方主图后，同面隐藏的采集照自动补位；删除采集照不影响官方主图。
+        reconcile_photo_sides(conn, row["item_id"])
     (PHOTO_DIR / row["file_path"]).unlink(missing_ok=True)
     return {"ok": True}
 
@@ -1260,7 +1267,9 @@ def pub_item(code: str, request: Request):
         conn.execute("UPDATE item SET pub_views = COALESCE(pub_views,0) + 1 "
                      "WHERE id=?", (row["id"],))   # 浏览计数（运营数据）
         photos = conn.execute(
-            "SELECT file_path FROM photo WHERE item_id=? ORDER BY id", (row["id"],)
+            """SELECT file_path FROM photo
+               WHERE item_id=? AND shot_type NOT LIKE 'label%'
+               ORDER BY id""", (row["id"],)
         ).fetchall()
     out = {k: row[k] for k in PUB_FIELDS if row[k]}
     out["pub_views"] = row["pub_views"]
