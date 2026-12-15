@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import List, Optional
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 from ..config import PHOTO_DIR
 
@@ -50,6 +50,7 @@ def save_image(data: bytes, item_id: int, shot_type: str,
     try:
         img = Image.open(io.BytesIO(data))
         img.load()
+        img = ImageOps.exif_transpose(img)  # 手机竖拍方向校正，防存图躺倒
     except Exception:
         return None
     if origin == "reference" and min(img.size) < 120:

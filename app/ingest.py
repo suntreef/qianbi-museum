@@ -16,6 +16,7 @@ from .adapters.registry import company_for_url, is_non_cert_url, lookup_url_for
 from .config import PHOTO_DIR
 from .models import get_conn
 from .services import intro as services_intro
+from .services import llm as services_llm
 from .services import textfix
 from .services import ocr, photos, qr, years
 
@@ -200,6 +201,7 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False,
         parsed_from, cert_url, page_html, ocr_text = "none", None, None, None
         page_text, page_fields = "", {}
         ocr_fields, compare_ocr_fields, compare_ocr_text = {}, {}, ""
+        ai_fields, ai_provider = {}, ""
         field_check = {"compared": False, "conflicts": []}
         qr_url = qr.decode_qr(tmp)
         # 过滤背面公众号关注码（如闻德背面 weixin.qq.com/r/...），不作证书查询链接
@@ -274,6 +276,17 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False,
             ocr_text = ocr.read_text(tmp)
             if ocr_text:
                 ocr_fields = rules.parse_label_ocr(ocr_text)
+            # Indra 第二引擎（快、英文拼写好）：字段只补空，文本拼入备查。
+            # 此前 dual_ocr 参数从未真正生效，Indra 装了却没用上。
+            try:
+                indra_text, _conf = ocr.read_text_indra(tmp)
+            except Exception:
+                indra_text = None
+            if indra_text:
+                for k, v in rules.parse_label_ocr(indra_text).items():
+                    ocr_fields.setdefault(k, v)
+                if not ocr_text:
+                    ocr_text = indra_text
             if attach_to:
                 prior_ocr_fields, prior_ocr_text = _load_prior_front_ocr(conn, attach_to)
                 if prior_ocr_fields:
@@ -289,6 +302,32 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False,
             elif ocr_fields:
                 fields = ocr_fields
                 parsed_from = "ocr_label"
+
+            # ③b AI 视觉补空互校：证书页字段齐全时不调（权威且省时）；
+            # 缺关键字段或与 OCR 有冲突时才调。只填空、冲突只记录，
+            # 绝不覆盖证书页/URL/OCR 已有值（宁空勿错）。
+            _key_fields = ("name", "denomination", "year_text",
+                           "grade_raw", "cert_no")
+            _missing = [k for k in _key_fields if not fields.get(k)]
+            if (_missing or field_check.get("conflicts")) \
+                    and services_llm.ai_available():
+                try:
+                    ai_fields, ai_provider = services_llm.recognize_label(
+                        tmp, ocr_text or "")
+                except Exception:
+                    ai_fields, ai_provider = {}, ""
+                if ai_fields:
+                    ai_conflicts = []
+                    for k, v in ai_fields.items():
+                        if not fields.get(k):
+                            fields[k] = v
+                        elif str(fields[k]).strip() != str(v).strip():
+                            ai_conflicts.append(
+                                {"field": k, "current": fields[k], "ai": v})
+                    if ai_conflicts:
+                        field_check.setdefault("ai_conflicts", ai_conflicts)
+                    if parsed_from == "none":
+                        parsed_from = "ai_vision"
 
             # ④ 评级编号重复拦截；归并到自身时允许同一编号。
             cert_no = fields.get("cert_no")
@@ -342,6 +381,7 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False,
                     {"fields": fields, "page_fields": page_fields,
                      "ocr_fields": ocr_fields, "compared_ocr_fields": compare_ocr_fields,
                      "field_check": field_check, "qr_url": qr_url,
+                     "ai_fields": ai_fields, "ai_provider": ai_provider,
                      "position": position, "page_text": page_text[:2000],
                      "ocr_text": (ocr_text or "")[:2000],
                      "compared_ocr_text": (compare_ocr_text or "")[:2000]},
@@ -383,6 +423,7 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False,
                 "qr_url": qr_url, "lookup_url": lookup_url,
                 "position": position, "attached": bool(attach_to),
                 "capture_saved": capture_saved, "photo_state": photo_state,
+                "ai_provider": ai_provider or None,
                 "field_check": field_check}
     finally:
         tmp.unlink(missing_ok=True)

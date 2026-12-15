@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""v0.18.0 标签正反面影像专项回归（离线，不依赖外部网络与真实 OCR）。"""
+"""v0.19.0 标签正反面影像专项回归（离线，不依赖外部网络与真实 OCR）。"""
 import io
 import os
 import sys
@@ -7,6 +7,7 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+os.environ["FREE_AI_ENABLED"] = "0"
 os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="qm-v170-")
 os.environ.pop("LLM_API_KEY", None)
 os.environ.pop("PUB_TOKEN", None)
@@ -102,7 +103,7 @@ def post_label(c, data, position="front", attach_to=None):
 
 
 with TestClient(app) as c:
-    ck("版本 0.18.0", APP_VERSION == "0.18.0", APP_VERSION)
+    ck("版本 0.19.0", APP_VERSION == "0.19.0", APP_VERSION)
     ck("管理员登录", c.post("/api/login", data={"username": "admin",
         "password": "changeme"}).json().get("ok") is True)
 
@@ -276,9 +277,9 @@ with TestClient(app) as c:
     ck("档案页过滤临时照", "startsWith('label')" in detail)
     tag = c.get(f"/items/{iid2}/tag").text
     ck("展签页过滤临时照", "startsWith('label')" in tag)
-    ck("CSS 缓存键 0.18.0", "app.css?v=0.18.0" in page)
+    ck("CSS 缓存键 0.19.0", "app.css?v=0.19.0" in page)
     sw = c.get("/sw.js").text
-    ck("SW 缓存键同步", "qianbi-v0.18.0" in sw and "app.css?v=0.18.0" in sw)
+    ck("SW 缓存键同步", "qianbi-v0.19.0" in sw and "app.css?v=0.19.0" in sw)
 
-print(f"\n== v0.18.0 专项回归：{passed} 通过 / {failed} 失败 ==")
+print(f"\n== v0.19.0 专项回归：{passed} 通过 / {failed} 失败 ==")
 sys.exit(1 if failed else 0)

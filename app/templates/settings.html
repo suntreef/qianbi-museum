@@ -33,8 +33,9 @@
     <span class="hint" id="aiState">读取中…</span>
   </div>
   <p class="hint" style="margin:0 0 12px">
-    不配置也能用：入库解说词由内置知识库自动生成，零费用、离线可用。配置大模型 Key 后，
-    解说词与证书识别改用 AI 增强。配置保存在数据库，重启不丢失，优先于 compose 环境变量。
+    <b>内置免费 AI 已开箱可用</b>（免 Key、免登录）：识别缺字段时自动看图补空互校，
+    只填空不覆盖证书页字段。配置自己的大模型 Key 后，识别与解说词优先用你的模型。
+    配置保存在数据库，重启不丢失，优先于 compose 环境变量。
   </p>
   <div class="fieldrow">
     <label>API Key
@@ -48,6 +49,10 @@
       <input class="input" id="aiModel" spellcheck="false">
     </label>
   </div>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:4px">
+    <input type="checkbox" id="aiFree" checked>
+    <span>启用内置免费 AI（free.ai / BlockRun / Kilo，识别时照片会发到这些免费服务；关掉则只走本地 OCR）</span>
+  </label>
   <div class="btns" style="flex-wrap:wrap;margin-top:12px">
     <button class="btn primary" id="aiSave"><svg class="ic"><use href="#i-save"/></svg>保存并启用</button>
     <button class="btn" id="aiTest">测试连接</button>
@@ -158,13 +163,16 @@ async function loadAI(){
   $('#aiModel').value = d.model || '';
   $('#aiKey').placeholder = d.api_key_masked
     ? ('当前：' + d.api_key_masked + '（留空即不改）') : '填入 API Key';
+  $('#aiFree').checked = !!(d.free_ai && d.free_ai.enabled);
   $('#aiState').textContent = d.enabled
-    ? ('已启用 · 来源：' + d.source) : '未配置 · 走免费本地路径';
+    ? ('已启用自有 Key · 来源：' + d.source)
+    : ($('#aiFree').checked ? '内置免费 AI 已启用' : '未配置 · 走本地路径');
 }
 async function saveAI(silent){
   const body = {api_key: $('#aiKey').value.trim(),
                 base_url: $('#aiBase').value.trim(),
-                model: $('#aiModel').value.trim()};
+                model: $('#aiModel').value.trim(),
+                free_ai: $('#aiFree').checked};
   const d = await j('/api/admin/ai-config', {method:'POST',
     headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
   if(d && d.ok){
@@ -187,7 +195,7 @@ $('#aiTest').onclick = async () => {
     : ('连接失败：' + ((d && d.detail) || '未知错误'));
 };
 $('#aiClear').onclick = async () => {
-  if(!confirm('清空 API Key？系统将回到免费的本地路径。')) return;
+  if(!confirm('清空 API Key？系统将改用内置免费 AI（若已启用）。')) return;
   const d = await j('/api/admin/ai-config', {method:'POST',
     headers:{'Content-Type':'application/json'},
     body: JSON.stringify({api_key:'__CLEAR__'})});

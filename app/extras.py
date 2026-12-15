@@ -19,6 +19,7 @@ from . import config as _config
 from .auth import require_role
 from .config import DATA_DIR, DB_PATH, PHOTO_DIR, PUB_TOKEN
 from .models import get_conn, get_setting, set_setting
+from .services import freeai
 from .services import llm as services_llm
 from .services import photos
 from .services import reprocess as services_reprocess
@@ -264,6 +265,7 @@ class _AIConfigPayload(BaseModel):
     base_url: str = ""
     model: str = ""
     use_env: bool = False   # 恢复为 docker-compose 环境变量配置
+    free_ai: bool | None = None   # 内置免费 AI 开关；None = 不改
 
 
 @router.get("/admin/ai-config")
@@ -274,6 +276,9 @@ def get_ai_config(_: dict = Depends(require_admin)):
 @router.post("/admin/ai-config")
 def save_ai_config(p: _AIConfigPayload, _: dict = Depends(require_admin)):
     """保存到 setting 表并立即生效；重启后由 main.lifespan 恢复。"""
+    if p.free_ai is not None:
+        set_setting("free_ai_enabled", "1" if p.free_ai else "0")
+        freeai.set_runtime_enabled(p.free_ai)
     if p.use_env:
         set_setting("llm_override", "0")
         services_llm.clear_override()

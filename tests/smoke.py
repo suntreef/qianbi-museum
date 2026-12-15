@@ -14,6 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.environ["DATA_DIR"] = os.path.join(tempfile.gettempdir(), "qianbi-smoke-test")
 os.environ["FETCH_INTERVAL_SECONDS"] = "0.5"   # 测试加速：抓取限频缩短
+os.environ["FREE_AI_ENABLED"] = "0"   # 离线测试不调真实免费 AI
 shutil.rmtree(os.environ["DATA_DIR"], ignore_errors=True)
 
 from PIL import Image  # noqa: E402
@@ -871,6 +872,33 @@ with TestClient(app) as c:
           and f2_wd.get("serial_no") == "F026954"
           and f3_wd.get("cert_no") == "ALN250814001065" and f3_wd.get("grade_raw") == "62 EPQ",
           str((f2_wd.get("grade_raw"), f3_wd.get("grade_raw"))))
+
+    # ---------- 内置免费 AI（v0.19.0，离线桩测） ----------
+    from app.services import freeai as _freeai
+    _f = _freeai.parse_ai_json(
+        '好的 {"name":"中央银行壹佰圆","cert_no":"8765 4321","grade_raw":"65 EPQ",'
+        '"bank":"未知","evil":"x","serial_no":"!!"}')
+    check("免费AI字段清洗", _f.get("cert_no") == "87654321"
+          and _f.get("grade_raw") == "65 EPQ" and "bank" not in _f
+          and "evil" not in _f and "serial_no" not in _f, str(_f))
+    check("免费AI默认关闭于测试", _freeai.is_enabled() is False)
+    # AI 只补空不覆盖：桩掉识别，拍一张无二维码图应补出字段建草稿
+    import app.ingest as _ing
+    _orig_rec = _ing.services_llm.recognize_label
+    _orig_avail = _ing.services_llm.ai_available
+    _ing.services_llm.recognize_label = lambda path, ocr="": (
+        {"name": "AI补的名称", "denomination": "壹佰圆",
+         "cert_no": "AI12345678", "grade_raw": "65 EPQ"}, "free.ai")
+    _ing.services_llm.ai_available = lambda: True
+    try:
+        _buf = io.BytesIO(); Image.new("RGB", (800, 500), "white").save(_buf, "JPEG")
+        _r = c.post("/api/ingest/label", files={"photo": ("label.jpg", _buf.getvalue(), "image/jpeg")}).json()
+    finally:
+        _ing.services_llm.recognize_label = _orig_rec
+        _ing.services_llm.ai_available = _orig_avail
+    check("AI补空建草稿", _r.get("ok") is True
+          and _r.get("fields", {}).get("name") == "AI补的名称"
+          and _r.get("ai_provider") == "free.ai", str(_r)[:200])
 
 print(f"\n== 冒烟测试完成：{ok_count} 项通过 / {fail_count} 项失败 ==")
 sys.exit(1 if fail_count else 0)

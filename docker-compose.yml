@@ -21,6 +21,8 @@ services:
       - LLM_API_KEY=
       - LLM_BASE_URL=https://open.bigmodel.cn/api/paas/v4
       - LLM_MODEL=glm-4v-flash
+      # 内置免费 AI（免 Key）：默认开，设 0 关闭；网页设置里也可开关
+      # - FREE_AI_ENABLED=0
       # 证书页抓取限频（秒/次），礼貌爬取避免封禁
       - FETCH_INTERVAL_SECONDS=4
       # 游客导览页口令：留空=展柜扫码直接可看；设了值则二维码链接需带 ?t=口令

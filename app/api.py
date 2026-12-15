@@ -1192,8 +1192,8 @@ async def intro_tts(item_id: int, payload: Optional[dict] = Body(default={}),
 @router.post("/items/{item_id}/estimate")
 def estimate_ep(item_id: int, user: dict = Depends(require_staff)):
     """AI 参考估值：基于档案生成参考区间。明确标注为参考，非市场成交价。"""
-    if not services_llm.is_enabled():
-        raise HTTPException(400, "AI参考估值需要配置大模型插口（compose 环境变量）")
+    if not services_llm.ai_available():
+        raise HTTPException(400, "AI参考估值需要启用内置免费 AI 或配置大模型 Key")
     with get_conn() as conn:
         row = conn.execute("SELECT * FROM item WHERE id=?", (item_id,)).fetchone()
     if not row:

@@ -4,7 +4,7 @@ import secrets
 from pathlib import Path
 
 # 应用版本号：每次发布与 CHANGELOG / git tag 同步更新，全站页面展示。
-APP_VERSION = "0.18.0"
+APP_VERSION = "0.19.0"
 
 # 数据目录：数据库 + 照片都在这里，备份 = 复制这个目录
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/app/data"))
@@ -51,6 +51,10 @@ SESSION_SECRET = _load_session_secret()
 LLM_API_KEY = os.environ.get("LLM_API_KEY", "")
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://open.bigmodel.cn/api/paas/v4")
 LLM_MODEL = os.environ.get("LLM_MODEL", "glm-4v-flash")
+
+# 内置免费 AI（免 Key/免登录，见 services/freeai.py）：默认开，
+# 识别缺字段时自动补空互校；设 0 关闭，网页设置里也可开关。
+FREE_AI_ENABLED = os.environ.get("FREE_AI_ENABLED", "1").strip() not in ("0", "false", "False")
 
 # 证书页抓取限频（秒/次）
 FETCH_INTERVAL_SECONDS = float(os.environ.get("FETCH_INTERVAL_SECONDS", "4"))
