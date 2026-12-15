@@ -1,8 +1,7 @@
 services:
   qianbi:
     # NAS 拉取镜像（推荐，无需在 NAS 上构建）：
-    #   docker login ghcr.io -u suntreef -p <GitHub访问令牌>   # 私有镜像需登录一次
-    #   docker compose pull && docker compose up -d
+        #   docker compose pull && docker compose up -d
     # 首次部署可以只在 NAS 上放这个 docker-compose.yml 文件，不必 clone 整个仓库。
     image: ghcr.io/suntreef/qianbi-museum:latest
     container_name: qianbi-museum
@@ -15,6 +14,8 @@ services:
     environment:
       # 登录密码，务必修改
       - APP_PASSWORD=changeme
+      # 会话密钥：可不填，首次启动自动在 data/ 生成随机密钥持久化
+      # SESSION_SECRET=
       # 大模型 API Key（可选：不填 = 纯免费本地路径，0 元跑通主流程；
       # 可填智谱免费档 Key（免费模型如 glm-4v-flash），0 元启用增强功能）
       - LLM_API_KEY=

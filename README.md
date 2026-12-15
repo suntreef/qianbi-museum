@@ -11,14 +11,11 @@
 
 1. 在 NAS 上建一个目录（如 `/docker/qianbi`），放入 `docker-compose.yml`
    （可从仓库直接下载这一个文件）
-2. 私有镜像需登录一次：`docker login ghcr.io -u suntreef -p <GitHub访问令牌>`
-   （令牌在 GitHub → Settings → Developer settings → Personal access tokens，
-   勾选 `read:packages`）
-3. 启动：
+2. 启动（镜像已公开，无需登录 ghcr.io）：
    ```bash
    docker compose up -d
    ```
-4. 以后更新：`docker compose pull && docker compose up -d`
+3. 以后更新：`docker compose pull && docker compose up -d`
 
 **方式二：源码构建（本地化部署）**
 
@@ -78,6 +75,10 @@ docker compose up -d --build
 - 安全响应头：CSP / X-Frame-Options: DENY / nosniff / Referrer-Policy
 - 登录口令 pbkdf2 存储；连续输错 5 次锁定 IP 10 分钟；HTTPS 部署时设 `COOKIE_SECURE=1`
 - 游客导览页默认内网开放；需要限流时设 `PUB_TOKEN`，二维码链接须带 `?t=口令`
+- 照片按公开级别鉴权：凭证附件（发票/协议）仅录入及以上可看，标签照需登录，藏品展示照对游客公开；设了 `PUB_TOKEN` 时游客媒体链接也须带口令
+- 会话签名密钥首次启动在 `data/` 自动生成随机值持久化（或用 `SESSION_SECRET` 环境变量指定），
+  不由登录口令派生
+- 证书页抓取兼容 Clash 等 fake-IP DNS（198.18.0.0/15 占位网段放行，内网地址仍拒绝）
 - 库位树防环校验；批量上传限 60 张/次、总量 600MB
 - 单机 SQLite 到约 50 万条都很从容；之后可迁 PostgreSQL（字段设计已兼容）
 
@@ -103,14 +104,15 @@ qianbi-museum/
 │   ├── config.py           # 环境变量配置
 │   ├── models.py           # SQLite 建表
 │   ├── seeds/              # 字典初始数据（机构/券种/印刷厂/朝代…）
-│   ├── ingest.py           # 识别流水线（待开发）
-│   ├── adapters/           # 证书抓取适配器（待开发）
-│   ├── services/           # 二维码/大模型/查重/导出（待开发）
-│   └── web/                # 采集页 + 管理后台（待开发）
+│   ├── ingest.py           # 识别流水线（二维码→证书页→OCR→草稿）
+│   ├── adapters/           # 证书抓取与规则解析（各评级公司适配）
+│   ├── services/           # OCR/大模型/照片/解说词/历史档案整理
+│   ├── templates/          # 页面模板（国博风 UI + 游客导览）
+│   └── static/             # CSS / PWA 清单与 Service Worker
 └── data/                   # 运行时生成：数据库 + 照片（备份这个目录）
 ```
 
-## 开发状态（v0.4.0，冒烟测试 103/103 通过）
+## 开发状态（v0.18.0，冒烟 + 专项回归由 CI 自动运行）
 
 - [x] 项目骨架 / Docker 打包（依赖版本锁定，构建可复现）
 - [x] 多用户与权限（管理员/录入/只读，价格对非管理员服务端过滤；登录失败锁定）

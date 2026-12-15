@@ -1,5 +1,6 @@
 """照片入库：规范化保存（压到长边 2000px）、EXIF 时间、aHash 指纹查重。"""
 import io
+import secrets
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -61,7 +62,9 @@ def save_image(data: bytes, item_id: int, shot_type: str,
 
     d = PHOTO_DIR / str(item_id)
     d.mkdir(parents=True, exist_ok=True)
-    fname = f"{shot_type}_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')[:-3]}.jpg"
+    # 随机后缀：文件名不再只是"类型+毫秒时间戳"，降低被枚举猜中的可能
+    fname = (f"{shot_type}_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')[:-3]}"
+             f"_{secrets.token_hex(4)}.jpg")
     path = d / fname
     img.save(path, "JPEG", quality=85)
     return {

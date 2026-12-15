@@ -3,6 +3,7 @@
 独立模块，尽量不改动既有 api.py，保证冒烟测试零回归。
 """
 import os
+import secrets as _secrets
 import sqlite3 as _sqlite3
 import tempfile as _tempfile
 import zipfile
@@ -37,7 +38,8 @@ PUB_FIELDS = ("item_code", "name", "category", "series", "dynasty", "bank",
 
 def _pub_guard(request: Request) -> None:
     """设了导览口令时，公开接口也要求 ?t=口令（与导览页保持一致）。"""
-    if PUB_TOKEN and request.query_params.get("t") != PUB_TOKEN:
+    if PUB_TOKEN and not _secrets.compare_digest(
+            request.query_params.get("t", ""), PUB_TOKEN):
         raise HTTPException(404, "未找到")
 
 
@@ -149,7 +151,8 @@ def pub_featured(request: Request, limit: int = 24, q: str = ""):
     _pub_guard(request)
     limit = max(1, min(limit, 60))
     with get_conn() as conn:
-        where, vals = ["1=1"], []
+        # 只展示已确认入库的藏品，草稿不进公开展厅
+        where, vals = ["i.status IN ('in_stock','exhibited')"], []
         if q.strip():
             where.append("(name LIKE ? OR bank LIKE ? OR era LIKE ? OR item_code LIKE ?)")
             vals.extend([f"%{q.strip()}%"] * 4)
@@ -168,7 +171,10 @@ def pub_featured(request: Request, limit: int = 24, q: str = ""):
     for r in rows:
         d = {k: r[k] for k in PUB_FIELDS if r[k]}
         tp = photos.ensure_thumb(r["tp"]) if r["tp"] else None
-        d["thumb"] = f"/media/{tp}" if tp else None
+        if tp:
+            d["thumb"] = "/media/" + tp + (("?t=" + quote(PUB_TOKEN, safe="")) if PUB_TOKEN else "")
+        else:
+            d["thumb"] = None
         d["item_code"] = r["item_code"]
         out.append(d)
     return {"ok": True, "items": out, "total": len(out)}

@@ -1,0 +1,11 @@
+.git
+.github
+data/
+docs/
+tests/
+scripts/
+__pycache__/
+*.pyc
+*.md
+docker-compose*.yml
+.playwright-cli/

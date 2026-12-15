@@ -1,4 +1,5 @@
 """页面路由（Jinja2 服务端渲染，无前端构建步骤，NAS 友好）。"""
+import secrets as _secrets
 from pathlib import Path
 
 from fastapi import APIRouter, Form, Request
@@ -52,7 +53,8 @@ def dashboard_page(request: Request):
 @router.get("/pub")
 def pub_gallery_page(request: Request):
     """馆藏精选展厅首页（免登录，展签扫码/馆内二维码可直接到达）。"""
-    if PUB_TOKEN and request.query_params.get("t") != PUB_TOKEN:
+    if PUB_TOKEN and not _secrets.compare_digest(
+            request.query_params.get("t", ""), PUB_TOKEN):
         return RedirectResponse("/login", 303)
     return templates.TemplateResponse(request, "pub_gallery.html", _ctx(request))
 
@@ -177,7 +179,8 @@ def item_tag_page(item_id: int, request: Request):
 @router.get("/pub/item/{code}")
 def pub_item_page(code: str, request: Request):
     """游客导览页（免登录，内网可访问），只展示脱敏字段。"""
-    if PUB_TOKEN and request.query_params.get("t") != PUB_TOKEN:
+    if PUB_TOKEN and not _secrets.compare_digest(
+            request.query_params.get("t", ""), PUB_TOKEN):
         return RedirectResponse("/login", 303)
     return templates.TemplateResponse(request, "pub_item.html", _ctx(request, code=code))
 

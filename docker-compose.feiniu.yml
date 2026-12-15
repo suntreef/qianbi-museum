@@ -1,6 +1,6 @@
 # 飞牛 fnOS 部署用 · 钱币博物馆藏品入库系统
 # 在飞牛 Docker → Compose → 新建项目，粘贴本文件内容即可
-# 注意：私有镜像需先在 SSH 中登录一次（见下方步骤 1）
+# 镜像已公开，无需登录 ghcr.io，直接拉取
 services:
   qianbi:
     image: ghcr.io/suntreef/qianbi-museum:latest
@@ -16,6 +16,8 @@ services:
     environment:
       # ============ 务必修改 ============
       APP_PASSWORD: "changeme"
+      # 会话密钥：可不填，首次启动自动在 data/ 生成随机密钥持久化
+      # SESSION_SECRET: ""
       # =================================
 
       # 大模型增强（可选）：留空 = 纯本地免费路径，0 元跑通主流程

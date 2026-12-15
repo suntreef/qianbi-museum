@@ -1,5 +1,35 @@
 # 更新日志
 
+## v0.18.0 · 2026-12-16
+
+安全与维护大修（全面检查后逐项修复）：
+
+- **依赖升级**：Pillow 12.3.0 → 13.0.0（修复 42 个已知漏洞，该库处理全部上传图片）；
+  FastAPI / uvicorn / httpx / openai / zxing-cpp / edge-tts / python-multipart 升至最新；
+  rapidocr-onnxruntime、indra-ocr 此前未锁版本，现一并锁定；新增 Dependabot
+  每周检查 pip / GitHub Actions / Docker 基础镜像
+- **媒体文件鉴权**：`/media` 不再整目录免登录——凭证附件（发票/协议）仅录入及以上，
+  标签照需登录，藏品展示照/缩略图/讲解音频对游客公开；
+  设了 `PUB_TOKEN` 时游客媒体链接须带口令；新照片与凭证文件名加随机后缀防枚举
+- **游客导览收紧**：草稿藏品不进精选展厅列表（直达展签二维码保留，支持先打印后确认；
+  防顺序编号遍历请设 `PUB_TOKEN`）；
+  导览口令改恒定时间比较；游客页补上此前未下发的讲解音频
+- **会话密钥独立**：不再由 `APP_PASSWORD` 派生，首次启动在 `data/` 生成随机密钥
+  持久化（0600），也可用 `SESSION_SECRET` 环境变量指定。
+  **升级后旧登录 Cookie 失效一次，重新登录即可**
+- **fake-IP 兼容（真 bug）**：证书页/官方图抓取此前把 Clash 等 fake-IP DNS 的
+  198.18.0.0/15 占位地址判为非公网，NAS 开 fake-IP 时官方图会被全部过滤；
+  现放行该网段（内网/CGNAT 仍拒绝），图片 URL 提取改语法校验、不再依赖 DNS
+- **测试与 CI**：冒烟测试失败改为非零退出；CI 先跑冒烟 + 专项回归 + 依赖漏洞审计，
+  通过后才构建发布镜像，并做容器启动冒烟；新增媒体鉴权/草稿不进展厅/fake-IP 回归检查
+- **Docker**：服务进程降权为非 root（入口先修正存量 `data/` 属主，旧数据无痛迁移）；
+  新增 healthcheck、`.dockerignore`（本地构建不再把 `data/` 发给构建器）、
+  镜像默认时区 Asia/Shanghai
+- **文档**：README 删除过期的「私有镜像需登录」（镜像已公开）、更新开发状态与项目结构；
+  代码默认大模型与 compose 统一为 glm-4v-flash
+- 缓存键统一升至 v0.18.0（base / pub_gallery / sw.js）
+
+
 ## v0.17.2 · 2026-12-07
 
 - **修复爱藏证书页官方正反面图提取错误**：此前 `webfetch.extract_image_urls()`

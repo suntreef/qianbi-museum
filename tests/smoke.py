@@ -22,14 +22,17 @@ from openpyxl import load_workbook as _load_wb  # noqa: E402
 from app.main import app  # noqa: E402
 
 ok_count = 0
+fail_count = 0
 
 
 def check(name, cond, detail=""):
-    global ok_count
+    global ok_count, fail_count
     mark = "PASS" if cond else "FAIL"
     print(f"[{mark}] {name} {detail}")
     if cond:
         ok_count += 1
+    else:
+        fail_count += 1
 
 
 with TestClient(app) as c:
@@ -594,6 +597,11 @@ with TestClient(app) as c:
           and d["attachments"][0]["category"] == "发票")
     check("凭证对只读隐藏", "attachments" in viewer.get(f"/api/items/{iid}").json()
           and viewer.get(f"/api/items/{iid}").json()["attachments"] == [])
+    att_url = d["attachments"][0]["url"]
+    anon = TestClient(app)
+    check("凭证文件免登录不可达", anon.get(att_url).status_code == 404)
+    check("凭证文件只读不可达", viewer.get(att_url).status_code == 404)
+    check("凭证文件管理员可达", c.get(att_url).status_code == 200)
     d2 = c.get(f"/api/items/{iid}").json()
     check("凭证删除", c.delete(f"/api/attachments/{d2['attachments'][0]['id']}").json()["ok"])
     r = c.post(f"/api/items/{iid}/attachments", files={
@@ -606,6 +614,15 @@ with TestClient(app) as c:
     c.get(f"/api/pub/item/{code_v}")
     pub = c.get(f"/api/pub/item/{code_v}").json()
     check("导览浏览计数", pub.get("pub_views", 0) >= 3, str(pub.get("pub_views")))
+    draft_id = c.post("/api/items", json={}).json()["item_id"]
+    featured = c.get("/api/pub/featured", params={"limit": 60}).json()
+    check("草稿不进精选展厅",
+          all(it.get("item_code") for it in featured.get("items", [])))
+    import ipaddress as _ip
+    from app.adapters import webfetch as _wf
+    check("fake-IP 网段放行", _wf._ip_is_public(_ip.ip_address("198.18.0.5")))
+    check("内网地址仍拒绝", not _wf._ip_is_public(_ip.ip_address("192.168.1.1"))
+          and not _wf._ip_is_public(_ip.ip_address("100.64.0.1")))
     s = c.get("/api/stats").json()
     check("统计含浏览与凭证", "pub_views" in s and "attachments" in s,
           f"views={s.get('pub_views')}")
@@ -855,4 +872,5 @@ with TestClient(app) as c:
           and f3_wd.get("cert_no") == "ALN250814001065" and f3_wd.get("grade_raw") == "62 EPQ",
           str((f2_wd.get("grade_raw"), f3_wd.get("grade_raw"))))
 
-print(f"\n== 冒烟测试完成：{ok_count} 项通过 ==")
+print(f"\n== 冒烟测试完成：{ok_count} 项通过 / {fail_count} 项失败 ==")
+sys.exit(1 if fail_count else 0)

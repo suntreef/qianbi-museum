@@ -41,9 +41,18 @@ _spa_tpl_re = re.compile(r"\{\{[^{}]{1,80}\}\}")
 _spa_mount_re = re.compile(r"""<div\s+id\s*=\s*["']?(?:app|root)["']?\s*>\s*</div>""", re.I)
 
 
-def _ip_is_public(ip: ipaddress.IPv4Address) -> bool:
-    return not (ip.is_private or ip.is_loopback or ip.is_link_local
-                or ip.is_reserved or ip.is_multicast)
+# 198.18.0.0/15 是基准测试网段，也是 Clash 等代理 fake-IP 模式给域名分配的
+# 占位地址：NAS 开了 fake-IP 时，所有公网域名都解析到这个网段，再由代理
+# 转发到真实站点。若按"非公网"拒绝，证书页和官方图会全部抓不到。
+# 这个网段在真实网络里不承载内网服务，放行不构成内网探测通道。
+_FAKE_IP_NET = ipaddress.ip_network("198.18.0.0/15")
+
+
+def _ip_is_public(ip) -> bool:
+    if isinstance(ip, ipaddress.IPv4Address) and ip in _FAKE_IP_NET:
+        return True
+    # is_global 覆盖私网/环回/链路本地/CGNAT(100.64/10，含 Tailscale)/保留段
+    return bool(ip.is_global) and not ip.is_multicast
 
 
 def _host_ok(host: str) -> bool:
@@ -61,6 +70,28 @@ def _host_ok(host: str) -> bool:
         if not infos:
             return False
         return all(_ip_is_public(ipaddress.ip_address(info[4][0])) for info in infos)
+
+
+def _url_syntax_ok(url: str) -> bool:
+    """只做语法层校验（不解析 DNS）：scheme 合法、主机不是内网字面量。
+
+    提取图片 URL 时用它——真正下载前 fetch_image 还会做完整 DNS 校验，
+    所以这里放宽不会打开 SSRF 通道，反而让提取不依赖当时 DNS 是否可用
+    （fake-IP / 离线环境下也能正确提取，测试可真离线跑）。
+    """
+    try:
+        u = urlparse(url)
+    except Exception:
+        return False
+    if u.scheme not in ("http", "https") or not u.hostname:
+        return False
+    host = u.hostname.lower()
+    if host == "localhost" or host.endswith(".local") or host.endswith(".internal"):
+        return False
+    try:
+        return _ip_is_public(ipaddress.ip_address(host))
+    except ValueError:
+        return True  # 域名：留给下载前的 DNS 校验
 
 
 def is_public_url(url: str) -> bool:
@@ -138,7 +169,7 @@ def extract_image_urls(html: str, base_url: str, limit: int = 6) -> list:
         if src.startswith("data:") or _junk_img.search(src):
             continue
         full = urljoin(base_url, src)
-        if is_public_url(full) and full not in urls:
+        if _url_syntax_ok(full) and full not in urls:
             urls.append(full)
     official = [u for u in urls if _cert_img_hint.search(u)]
     if official:

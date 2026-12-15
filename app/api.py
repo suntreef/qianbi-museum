@@ -7,6 +7,7 @@
 """
 import io
 import os
+import secrets as _secrets
 import sqlite3 as _sqlite3
 import tempfile as _tempfile
 from datetime import datetime as _dt
@@ -550,7 +551,7 @@ async def upload_attachment(item_id: int, file: UploadFile = File(...),
             raise HTTPException(404, "藏品不存在")
         d = PHOTO_DIR / str(item_id)
         d.mkdir(parents=True, exist_ok=True)
-        fname = f"att_{_dt.now():%Y%m%d_%H%M%S_%f}.jpg"[:-4] + ".jpg"
+        fname = f"att_{_dt.now():%Y%m%d_%H%M%S}_{_secrets.token_hex(6)}.jpg"
         path = d / fname
         if img.mode not in ("RGB", "L"):
             img = img.convert("RGB")
@@ -1243,17 +1244,27 @@ PUB_FIELDS = ("item_code", "name", "category", "series", "dynasty", "bank",
               "level", "catalog_ref", "intro_text")
 
 
+def _pub_media(rel: str) -> str:
+    """游客页媒体 URL：设了导览口令时把口令带上，/media 才会放行。"""
+    url = "/media/" + rel.replace("\\", "/")
+    if PUB_TOKEN:
+        url += "?t=" + quote(PUB_TOKEN, safe="")
+    return url
+
+
 @router.get("/pub/item/{code}")
 def pub_item(code: str, request: Request):
-    if PUB_TOKEN and request.query_params.get("t") != PUB_TOKEN:
+    if PUB_TOKEN and not _secrets.compare_digest(
+            request.query_params.get("t", ""), PUB_TOKEN):
         # 配置了导览口令（PUB_TOKEN）时，必须带 ?t=口令 才能访问
         raise HTTPException(404, "未找到该藏品")
     code = (code or "").strip()
     if not code:
         raise HTTPException(404, "未找到该藏品")
     with get_conn() as conn:
-        # 展签二维码在藏品尚无馆内编号（草稿 / 未确认入库）时退化为 id-<数字>，
-        # 保证二维码永远能定位到记录；评级编号也可作为公开标识。
+        # 展签二维码可用馆内编号 / 评级编号 / id-<数字> 定位（含未确认草稿，
+        # 支持先打印展签后确认入库）；精选展厅则只列已确认藏品。
+        # 若要防顺序编号遍历，设 PUB_TOKEN 后二维码链接须带口令。
         row = None
         if code.lower().startswith("id-") and code[3:].isdigit():
             row = conn.execute("SELECT * FROM item WHERE id=?",
@@ -1273,7 +1284,9 @@ def pub_item(code: str, request: Request):
         ).fetchall()
     out = {k: row[k] for k in PUB_FIELDS if row[k]}
     out["pub_views"] = row["pub_views"]
-    out["photos"] = [f"/media/{p['file_path']}".replace("\\", "/") for p in photos]
+    out["photos"] = [_pub_media(p["file_path"]) for p in photos]
+    if row["intro_audio"]:
+        out["intro_audio"] = _pub_media(row["intro_audio"])
     return out
 
 
