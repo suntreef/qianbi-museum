@@ -49,8 +49,8 @@
     </select>
     <select class="input" id="fLevel"><option value="">全部等级</option></select>
     <select class="input" id="fLocation"><option value="">全部库位</option><option value="none">未入库位</option></select>
-    <input class="input num-w" id="yFrom" type="number" placeholder="起始年">
-    <input class="input num-w" id="yTo" type="number" placeholder="截止年">
+    <input class="input num-w" id="yFrom" type="number" placeholder="起始年份">
+    <input class="input num-w" id="yTo" type="number" placeholder="截止年份">
     <select class="input" id="fsort">
       <option value="">排序：最新录入</option>
       <option value="old">排序：录入先后</option>
@@ -101,7 +101,7 @@
   <div class="tblwrap">
     <table id="tbl">
       <thead><tr>
-        <th style="width:54px">影像</th>
+        <th style="width:38px"></th><th style="width:54px">影像</th>
         <th>编号</th><th>藏品名称</th><th>品类 / 系列</th><th>发行机构 / 券种</th>
         <th>纪年</th><th>评级</th><th>状态</th>
       </tr></thead>
@@ -379,7 +379,7 @@ function renderTable(items){
   const tb = $('#tbl tbody');
   tb.innerHTML = '';
   if(!items.length){
-    tb.innerHTML = '<tr><td colspan="8" class="empty">没有找到符合筛选条件的藏品</td></tr>';
+    tb.innerHTML = '<tr><td colspan="9" class="empty">没有找到符合筛选条件的藏品</td></tr>';
     return;
   }
   for(const it of items){
@@ -392,6 +392,7 @@ function renderTable(items){
     const catSeries = [it.category, it.series].filter(Boolean).join(' / ');
     const gradeStr = (it.grade_co||'') + (it.grade_raw ? ' ' + it.grade_raw : '');
     tr.innerHTML = `
+      <td onclick="event.stopPropagation()"><input type="checkbox" class="sel" data-id="${it.id}" ${SELECTED.has(it.id)?'checked':''}></td>
       <td>${miniImg}</td>
       <td class="num"><b>${esc(it.item_code || ('#'+it.id))}</b></td>
       <td><b>${esc(it.name) || '未命名'}</b></td>

@@ -1372,3 +1372,15 @@ td[contenteditable]:focus { background: var(--card);
 .empty-guide { text-align: center; padding: var(--sp-6) var(--sp-4);
   color: var(--ink-2); }
 .empty-guide .btn { margin-top: var(--sp-3); }
+
+/* v0.23.1 统计条大气化 + 筛选框宽度 */
+@media (min-width: 721px) {
+  #statsbar { display: grid; grid-auto-flow: column;
+    grid-auto-columns: 1fr; overflow: visible; }
+  #statsbar .stat-card { min-width: 0; padding: 14px 16px; }
+  #statsbar .stat-card .v { font-size: 24px; }
+  #statsbar .stat-card .k { font-size: var(--fs-s); margin-top: 2px; }
+}
+.filters .num-w, .frow .num-w { width: 112px !important; }
+.filters.dims .input { flex: 1 1 150px; min-width: 0; }
+.filters.dims .input.num-w { flex: 0 1 112px; }
