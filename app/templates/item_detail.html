@@ -84,6 +84,11 @@
       </div>
     </div>
 
+    <div class="card" id="auctionCard" hidden>
+      <div class="card-head"><span><svg class="ic"><use href="#i-chart"/></svg>拍卖成交行情锚点</span><span class="hint">参考价，不覆盖估值</span></div>
+      <div id="auctionAnchors"></div>
+    </div>
+
     <div class="card">
       <div class="card-head"><span><svg class="ic"><use href="#i-link"/></svg>获得来源链（多笔记录）</span>
         <button class="mini" id="acqAdd"><svg class="ic"><use href="#i-plus"/></svg>添加记录</button></div>
@@ -420,6 +425,15 @@ async function buildForm(d){
       <td class="num"><b>${v.new_value!=null ? Number(v.new_value).toLocaleString() : ''}</b></td>
       <td>${esc(v.source)||''}</td><td>${esc(v.operator)||''}</td>`;
     vh.appendChild(tr);
+  }
+  const anchors = d.auction_anchors || [];
+  if(anchors.length){
+    document.getElementById('auctionCard').hidden = false;
+    document.getElementById('auctionAnchors').innerHTML = anchors.map(a =>
+      `<div style="padding:6px 0;border-bottom:1px dashed var(--line)">
+       <b>${esc(a.lot_name)}</b> <span class="num">¥${Number(a.price).toLocaleString()}</span>
+       <span class="hint">${esc(a.price_type)} · ${esc(a.sale_date)} · ${esc(a.auction)}
+       <a href="${esc(a.source_url)}" target="_blank" rel="noopener">来源</a></span></div>`).join('');
   }
   const tb = document.querySelector('#events tbody');
   tb.innerHTML = '';
