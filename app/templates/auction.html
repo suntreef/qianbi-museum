@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head-left">
+    <h2>拍卖成交行情</h2>
+    <div class="sub">公开拍卖成交价作估值参考锚点，不覆盖你的估值；未匹配记录逐条确认后才关联</div>
+  </div>
+  <button class="btn primary" id="importBtn">检查更新导入行情</button>
+  <label class="btn">上传JSON/CSV<input type="file" id="upFile" accept=".json,.csv" hidden></label>
+</div>
+<section class="statsbar" id="stats"></section>
+<div class="filters">
+  <button class="mini on" data-st="pending">待确认</button>
+  <button class="mini" data-st="matched">已匹配</button>
+  <button class="mini" data-st="ignored">已忽略</button>
+</div>
+<div id="list"></div>
+<script>
+let cur = 'pending';
+async function load(){
+  const r = await j('/api/auction/records?status=' + cur);
+  const c = r.counts || {};
+  document.getElementById('stats').innerHTML =
+    ['pending','matched','ignored'].map(k =>
+      `<div class="stat"><b>${c[k]||0}</b><span>${({pending:'待确认',matched:'已匹配',ignored:'已忽略'})[k]}</span></div>`).join('');
+  const list = document.getElementById('list');
+  if(!r.records.length){ list.innerHTML = '<p class="hint">暂无记录，点右上角检查更新导入行情，或上传 JSON/CSV。</p>'; return; }
+  list.innerHTML = r.records.map(x => `
+    <div class="card" style="margin:8px 0;padding:12px">
+      <b>${esc(x.lot_name)}</b>
+      <span class="num"> ¥${Number(x.price).toLocaleString()}（${esc(x.price_type)}）</span>
+      <div class="hint">${esc(x.auction)} · ${esc(x.sale_date)}（中国时间） ·
+        <a href="${esc(x.source_url)}" target="_blank" rel="noopener">来源原文</a>
+        ${x.item_name ? ' · 已关联：' + esc(x.item_name) : ''}</div>
+      ${cur==='pending' ? `<div style="margin-top:8px;display:flex;gap:8px">
+        <input class="input num-w" type="number" placeholder="藏品ID" id="iid-${x.id}">
+        <button class="btn" onclick="confirmRec(${x.id})">确认关联</button>
+        <button class="btn" onclick="ignoreRec(${x.id})">忽略</button></div>` : ''}
+    </div>`).join('');
+}
+async function confirmRec(id){
+  const iid = document.getElementById('iid-'+id).value;
+  if(!iid){ alert('填要关联的藏品ID（详情页地址里的数字）'); return; }
+  const fd = new FormData(); fd.append('item_id', iid);
+  await j(`/api/auction/records/${id}/confirm`, {method:'POST', body:fd}); load();
+}
+async function ignoreRec(id){
+  await j(`/api/auction/records/${id}/ignore`, {method:'POST'}); load();
+}
+document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-st]').forEach(x => x.classList.remove('on'));
+  b.classList.add('on'); cur = b.dataset.st; load();
+});
+document.getElementById('importBtn').onclick = async () => {
+  const r = await j('/api/auction/sync', {method:'POST'});
+  alert(r.ok ? `新增 ${r.added} 条，自动匹配 ${r.matched} 条，待确认 ${r.pending} 条` : (r.detail||'同步失败'));
+  load();
+};
+document.getElementById('upFile').onchange = async (e) => {
+  const fd = new FormData(); fd.append('file', e.target.files[0]);
+  const r = await j('/api/auction/upload', {method:'POST', body:fd});
+  alert(r.ok ? `导入 ${r.added} 条，匹配 ${r.matched} 条，待确认 ${r.pending} 条` : (r.detail||'导入失败'));
+  load();
+};
+load();
+</script>
+{% endblock %}
