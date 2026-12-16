@@ -33,6 +33,10 @@ PROVIDERS = [
 ]
 
 _cooldown_until: dict = {}
+import threading as _threading
+_chat_lock = _threading.Semaphore(1)   # 免费接口排队：同一时刻只发一个请求
+_last_call_at = [0.0]
+_MIN_INTERVAL = 1.2                    # 两次调用至少间隔秒数，防限流
 _runtime_enabled: Optional[bool] = None   # 网页开关覆盖；None = 用环境变量
 
 
@@ -72,6 +76,17 @@ def chat(prompt: str, image_path=None, max_tokens: int = 800,
     """依次尝试免费服务商，返回 (回复文本, 服务商名)；全部失败返回 ("", "")。"""
     if not is_enabled():
         return "", ""
+    with _chat_lock:
+        wait = _MIN_INTERVAL - (time.time() - _last_call_at[0])
+        if wait > 0:
+            time.sleep(wait)
+        try:
+            return _chat_locked(prompt, image_path, max_tokens, timeout)
+        finally:
+            _last_call_at[0] = time.time()
+
+
+def _chat_locked(prompt, image_path=None, max_tokens=800, timeout=22.0):
     import httpx
     content = [{"type": "text", "text": prompt}]
     if image_path:

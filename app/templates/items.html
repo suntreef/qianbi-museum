@@ -544,6 +544,8 @@ Promise.all([buildCatTabs(), fill($('#fSeries'),'series'),
     if(qs.get('location_id')) $('#fLocation').value = qs.get('location_id');
     if(qs.get('q')){ $('#q').value = qs.get('q'); $('#searchPanel').hidden = false; }
     if(qs.get('__draft')) $('#fStatus').value = 'draft';
+    if(qs.get('__search')){ $('#searchPanel').hidden = false;
+      setTimeout(() => $('#q').focus(), 60); }
     if(qs.get('__loc') === 'none') $('#fLocation').value = 'none';
     if($('#fStatus').value || $('#fLocation').value || $('#fSeries').value || $('#fLevel').value) $('#dimsPanel').hidden = false;
     markCat();

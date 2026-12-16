@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{{ site.name or '钱币博物馆' }} · 典藏数字化管理</title>
 <script>try{var t=localStorage.getItem('qm_theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
-<link rel="stylesheet" href="/static/app.css?v=0.23.1">
+<link rel="stylesheet" href="/static/app.css?v=0.24.0">
 <meta name="theme-color" content="#f2f1ef" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#171310" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -169,6 +169,18 @@
     try { localStorage.setItem(pwaDismissKey, String(Date.now() + 7 * 86400000)); } catch (e) {}
   };
 })();
+</script>
+<script>
+// 桌面键盘快捷键：/ 搜索藏品，n 新采集，g 首页（输入框内不触发）
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' ||
+           t.tagName === 'SELECT' || t.isContentEditable)) return;
+  if(e.metaKey || e.ctrlKey || e.altKey) return;
+  if(e.key === '/'){ e.preventDefault(); location = '/items?__search=1'; }
+  else if(e.key === 'n'){ location = '/capture'; }
+  else if(e.key === 'g'){ location = '/'; }
+});
 </script>
 </body>
 </html>

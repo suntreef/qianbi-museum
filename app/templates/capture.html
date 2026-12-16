@@ -320,6 +320,12 @@ async function handleLabelFile(file, position){
     }
     activeCaptureItemId = d.item_id;
     await addCard(d.item_id, d.fields, d);
+    const KEYF = ['name','grade_co','cert_no','grade_raw'];
+    const miss = KEYF.filter(k => !(d.fields || {})[k]);
+    if(miss.length >= 2){
+      feedback(false);
+      toast(`识别置信度低：${miss.length} 项关键字段未识别（可能照片太糊/反光），建议重拍正面再核对`, false);
+    }
     feedback(true);
     setGuide('back', '本次只归并到刚建立的草稿，请拍同一件藏品的标签背面');
     toast('标签正面已建立草稿，请继续拍背面' + (d.capture_saved ? '' : '（照片保存失败）'),

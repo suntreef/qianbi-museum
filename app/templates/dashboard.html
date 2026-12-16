@@ -101,15 +101,15 @@ async function load(){
   const d = await r.json();
 
   $('#kpi').innerHTML = [
-    card(d.total, '馆藏总数', ''),
-    card(d.month, '本月新入库', 'gold'),
-    card(d.draft, '草稿待确认', d.draft ? 'warn' : ''),
-    card(d.no_photo, '待补拍影像', d.no_photo ? 'warn' : ''),
-    card(d.pub_views, '扫码导览人次', ''),
-    card(d.photos, '高清影像', ''),
+    card(d.total, '馆藏总数', '', '/items'),
+    card(d.month, '本月新入库', 'gold', '/items'),
+    card(d.draft, '草稿待确认', d.draft ? 'warn' : '', '/items?__draft=1'),
+    card(d.no_photo, '待补拍影像', d.no_photo ? 'warn' : '', '/items?__draft=1'),
+    card(d.pub_views, '扫码导览人次', '', '/items'),
+    card(d.photos, '高清影像', '', '/items'),
   ].join('');
-  function card(v, k, cls){
-    return `<div class="stat-card ${cls}"><div class="v">${Number(v).toLocaleString()}</div><div class="k">${k}</div></div>`;
+  function card(v, k, cls, url){
+    return `<a class="stat-card ${cls}" href="${url}" style="text-decoration:none;color:inherit"><div class="v">${Number(v).toLocaleString()}</div><div class="k">${k}</div></a>`;
   }
 
   const todos = [
