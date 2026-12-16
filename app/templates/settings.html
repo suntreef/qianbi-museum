@@ -236,14 +236,14 @@ loadAI();
 function qBar(rate){
   if(rate==null) return '<span class="hint">—</span>';
   const color = rate>=90 ? '#2e9e5b' : (rate>=70 ? '#d99a16' : '#d9534f');
-  return '<span style="display:inline-block;width:90px;height:8px;background:#e8e8e8;border-radius:4px;vertical-align:middle">' +
+  return '<span style="display:inline-block;width:90px;height:8px;background:var(--line);border-radius:4px;vertical-align:middle">' +
     '<span style="display:block;height:8px;border-radius:4px;background:'+color+';width:'+rate+'%"></span></span> ' + rate + '%';
 }
 function qTable(head, rows){
   if(!rows.length) return '<p class="hint">暂无数据</p>';
   return '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px">' +
-    '<tr>' + head.map(h=>'<th style="text-align:left;padding:6px 8px;border-bottom:1px solid #ddd">'+h+'</th>').join('') + '</tr>' +
-    rows.map(r=>'<tr>'+r.map(c=>'<td style="padding:6px 8px;border-bottom:1px solid #f0f0f0">'+c+'</td>').join('')+'</tr>').join('') +
+    '<tr>' + head.map(h=>'<th style="text-align:left;padding:6px 8px;border-bottom:1px solid var(--line-strong)">'+h+'</th>').join('') + '</tr>' +
+    rows.map(r=>'<tr>'+r.map(c=>'<td style="padding:6px 8px;border-bottom:1px solid var(--hair)">'+c+'</td>').join('')+'</tr>').join('') +
     '</table></div>';
 }
 async function loadQuality(){

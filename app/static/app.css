@@ -1139,3 +1139,145 @@ tr.rowlink { cursor: pointer; }
 .re-grid span { font-size:11.5px; color:var(--ink-2); }
 .re-grid b { font-size:16px; color:var(--ink); }
 @media (max-width:560px){ .re-grid { grid-template-columns:repeat(2,1fr); } }
+
+/* ============================================================
+   v0.21 UI 优化：密度 / 层级 / 桌面侧边栏 / 深色模式
+   保留枣红+金+宣纸气质，只调尺寸体系与布局
+   ============================================================ */
+:root { --fs-hero: 25px; --fs-xl: 18px; }
+.page-head { margin: 0 0 var(--sp-3); }
+.page-head .sub { margin-top: 4px; }
+.cat-tab { font-size: 15.5px; min-height: 38px; }
+.cat-tabs { gap: 20px; }
+
+/* 统计卡紧凑化：数字改无衬线、卡片变矮 */
+.statsbar { gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.stat-card { padding: 10px 12px; }
+.stat-card .v { font-family: var(--sans); font-size: 19px; font-weight: 750;
+  font-variant-numeric: tabular-nums; }
+.stat-card .k { margin-top: 0; }
+/* 藏品页统计改单行横滑，首屏让给藏品网格 */
+#statsbar { display: flex; overflow-x: auto; scrollbar-width: none;
+  padding-bottom: 2px; }
+#statsbar::-webkit-scrollbar { display: none; }
+#statsbar .stat-card { flex: 0 0 auto; min-width: 104px; }
+#statsbar .stat-card .v { font-size: 17px; }
+
+/* 首页 hero 收窄 */
+.hero-banner, .dash-hero { padding: var(--sp-4) !important; }
+
+/* 采集页引导卡 */
+.capture-intro { margin-bottom: var(--sp-3); }
+.capture-steps { display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: var(--sp-3); }
+.capture-steps > div { display: flex; flex-direction: column; gap: 3px; }
+.capture-steps .step-no { width: 24px; height: 24px; border-radius: 50%;
+  background: var(--brand-soft); color: var(--brand-ink);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: var(--fs-s); }
+.capture-steps small { color: var(--ink-2); font-size: var(--fs-xs);
+  line-height: 1.45; }
+@media (max-width: 560px) {
+  .capture-steps { grid-template-columns: 1fr; gap: var(--sp-2); }
+  .capture-steps > div { flex-direction: row; align-items: baseline;
+    flex-wrap: wrap; }
+}
+
+/* 详情页：红色收窄、照片提前、规格卡更紧凑 */
+.nmc-hero { padding: var(--sp-4) var(--sp-4) calc(var(--sp-4) + 18px); }
+.nmc-hero h1 { font-size: 22px; margin-top: 6px; }
+.nmc-hero .hero-meta { margin-top: 6px; }
+.nmc-hero .hero-specs { gap: 6px; margin-top: var(--sp-3); }
+.nmc-hero .spec-item { padding: 7px 10px; }
+.nmc-hero .spec-item .k { color: #e3c98f; }
+.nmc-hero .hero-actions { margin-top: var(--sp-3); }
+.nmc-hero .hero-actions .btn { height: 36px; font-size: var(--fs-s);
+  padding: 0 12px; }
+.vault-main-stage { aspect-ratio: 16 / 10; }
+
+/* 藏品卡：图片区收紧、标题两行 */
+.item-card .thumb, .gallery-card .thumb { padding: 6px; }
+
+/* 桌面端：左侧边栏替代底部悬浮导航 */
+@media (min-width: 1024px) {
+  main { max-width: 1180px; margin-left: 232px; margin-right: auto;
+    padding: var(--sp-5) var(--sp-6) var(--sp-6); }
+  body:has(.fab-bar) main { padding-bottom: 120px; }
+  .tabbar { left: 0; right: auto; top: 0; bottom: 0; width: 208px;
+    height: auto; max-width: none; transform: none;
+    flex-direction: column; justify-content: flex-start;
+    align-items: stretch; gap: 4px;
+    padding: 76px 14px 20px; border-radius: 0;
+    border-top: none; border-right: 1px solid var(--hair);
+    box-shadow: none; background: var(--card); }
+  .tabbar::before { content: "钱币博物馆"; position: absolute;
+    top: 24px; left: 22px; font-family: var(--serif);
+    font-size: 19px; font-weight: 900; color: var(--brand-ink);
+    letter-spacing: .04em; }
+  .tabbar a { flex: 0 0 auto; flex-direction: row; justify-content: flex-start;
+    gap: 12px; padding: 11px 14px; border-radius: var(--r-m);
+    font-size: 14.5px; }
+  .tabbar a svg.ic { width: 20px; height: 20px; }
+  .tabbar a.active { background: var(--brand-soft); }
+  .fab-bar { left: 232px; right: 0; transform: none; width: auto;
+    max-width: none; padding-left: var(--sp-6); padding-right: var(--sp-6); }
+  .pwa-bar { left: auto; right: 24px; transform: none; }
+}
+
+/* 深色模式：跟随系统 + 手动覆盖（data-theme） */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #171310; --card: #221c17; --ink: #ece5d8; --ink-2: #b3a893;
+    --ink-3: #7d7462; --line: #38302a; --line-strong: #4a4036;
+    --hair: #2e2721;
+    --brand: #c14a5a; --brand-h: #a83a4a; --brand-ink: #e08a96;
+    --brand-soft: #3a2027; --brand-line: #5c333d; --brand-strong: #8e2f3f;
+    --teal: #6fa39a; --teal-h: #5c8d84; --teal-ink: #9cc4bb;
+    --teal-soft: #22332f;
+    --gold: #c9a869; --gold-h: #b3925a; --gold-ink: #d8bc82;
+    --gold-soft: #33291a; --gold-line: #54432a;
+    --red-bg: #3a2220; --red-tx: #e89a90;
+    --amber-bg: #33291a; --amber-tx: #d8bc82;
+    --blue-bg: #22332f; --blue-tx: #9cc4bb;
+    --violet-bg: #2c2638; --violet-tx: #bda8dd;
+    --gray-bg: #2b251f; --gray-tx: #b3a893;
+    --shadow-1: 0 1px 2px rgba(0,0,0,.35);
+    --shadow-2: 0 6px 20px rgba(0,0,0,.45);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #171310; --card: #221c17; --ink: #ece5d8; --ink-2: #b3a893;
+  --ink-3: #7d7462; --line: #38302a; --line-strong: #4a4036;
+  --hair: #2e2721;
+  --brand: #c14a5a; --brand-h: #a83a4a; --brand-ink: #e08a96;
+  --brand-soft: #3a2027; --brand-line: #5c333d; --brand-strong: #8e2f3f;
+  --teal: #6fa39a; --teal-h: #5c8d84; --teal-ink: #9cc4bb;
+  --teal-soft: #22332f;
+  --gold: #c9a869; --gold-h: #b3925a; --gold-ink: #d8bc82;
+  --gold-soft: #33291a; --gold-line: #54432a;
+  --red-bg: #3a2220; --red-tx: #e89a90;
+  --amber-bg: #33291a; --amber-tx: #d8bc82;
+  --blue-bg: #22332f; --blue-tx: #9cc4bb;
+  --violet-bg: #2c2638; --violet-tx: #bda8dd;
+  --gray-bg: #2b251f; --gray-tx: #b3a893;
+  --shadow-1: 0 1px 2px rgba(0,0,0,.35);
+  --shadow-2: 0 6px 20px rgba(0,0,0,.45);
+}
+:root[data-theme="dark"] .tabbar,
+:root[data-theme="dark"] .input,
+:root[data-theme="dark"] select.input,
+:root[data-theme="dark"] textarea.input { background: var(--card); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .tabbar,
+  :root:not([data-theme="light"]) .input,
+  :root:not([data-theme="light"]) select.input,
+  :root:not([data-theme="light"]) textarea.input { background: var(--card); }
+}
+:root[data-theme="dark"] .cat-tab { color: var(--ink-2); }
+:root[data-theme="dark"] .tabbar a { color: var(--ink-3); }
+:root[data-theme="dark"] .tabbar a.active { color: var(--brand-ink); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .cat-tab { color: var(--ink-2); }
+  :root:not([data-theme="light"]) .tabbar a { color: var(--ink-3); }
+  :root:not([data-theme="light"]) .tabbar a.active { color: var(--brand-ink); }
+}

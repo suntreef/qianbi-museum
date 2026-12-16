@@ -110,11 +110,32 @@
 {% endif %}
 
 <div class="menu-card">
+  <div class="menu-grp">外观</div>
+  <button class="menu-row" id="themeBtn" type="button" style="width:100%;text-align:left;background:none;border:none;cursor:pointer;font:inherit;color:inherit">
+    <span class="m-ico"><svg class="ic"><use href="#i-spark"/></svg></span>
+    <span class="m-body"><b>深色模式</b><small id="themeState">跟随系统</small></span>
+    <svg class="ic m-arrow"><use href="#i-chev"/></svg>
+  </button>
+</div>
+
+<div class="menu-card">
   <a class="menu-row out" href="#" id="logoutBtn">
     <svg class="ic" style="width:16px;height:16px"><use href="#i-out"/></svg>退出登录</a>
 </div>
 
 <script>
+(function(){
+  var modes=[['','跟随系统'],['light','浅色'],['dark','深色']];
+  function cur(){ try{return localStorage.getItem('qm_theme')||'';}catch(e){return '';} }
+  function label(){ var m=modes.find(x=>x[0]===cur()); document.getElementById('themeState').textContent=m?m[1]:'跟随系统'; }
+  label();
+  document.getElementById('themeBtn').onclick=function(){
+    var i=modes.findIndex(x=>x[0]===cur()); var next=modes[(i+1)%modes.length][0];
+    try{ if(next) localStorage.setItem('qm_theme',next); else localStorage.removeItem('qm_theme'); }catch(e){}
+    if(next) document.documentElement.dataset.theme=next; else delete document.documentElement.dataset.theme;
+    label();
+  };
+})();
 document.getElementById('logoutBtn').onclick = e => {
   e.preventDefault();
   if(!confirm('退出登录？')) return;

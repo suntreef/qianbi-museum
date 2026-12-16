@@ -18,6 +18,14 @@
   </div>
   <span class="guide-status" id="guideStatus">请先拍正面</span>
 </div>
+<div class="card capture-intro" id="captureIntro">
+  <div class="capture-steps">
+    <div><span class="step-no">1</span><b>拍标签正面</b><small>二维码与字段自动识别，证书页优先</small></div>
+    <div><span class="step-no">2</span><b>拍标签背面</b><small>自动归并到同一件，不重复建档</small></div>
+    <div><span class="step-no">3</span><b>核对确认</b><small>缺字段 AI 补空，冲突标出人工定</small></div>
+  </div>
+  <p class="hint" style="margin:10px 0 0">拍摄小贴士：标签占满画面、避免反光遮住二维码；识别不出的字段先空着，宁空勿错。</p>
+</div>
 <div id="draftPanel" class="draft-panel" hidden>
   <div class="draft-head">
     <b><svg class="ic"><use href="#i-clipboard"/></svg>待确认草稿 <span id="draftCount" class="badge">0</span></b>
@@ -31,7 +39,7 @@
 <nav class="fab-bar capture-actions">
   <div class="capture-action-group" id="captureIdleActions">
     <button class="btn-hero primary" id="startCaptureBtn">
-      <svg class="ic"><use href="#i-camera"/></svg><span class="pick-text">采集录入</span>
+      <svg class="ic"><use href="#i-camera"/></svg><span class="pick-text">拍标签识别</span>
     </button>
     <button class="btn-hero manual-action" id="manualBtn">
       <svg class="ic"><use href="#i-file"/></svg><span class="pick-text">手动录入</span>
