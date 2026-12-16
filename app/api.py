@@ -261,6 +261,7 @@ class DictPayload(BaseModel):
     aliases: Optional[str] = None
     sort: int = 50
     code: Optional[str] = None   # 品类/时代编码（编号体系用）
+    sync_items: bool = False     # 改名时同步已入库藏品旧值
 
 
 @router.get("/dict/{dict_type}")
@@ -301,14 +302,27 @@ def add_dict(p: DictPayload, _: dict = Depends(require_admin)):
 def update_dict(entry_id: int, p: DictPayload, _: dict = Depends(require_admin)):
     if p.type not in DICT_TYPES or not p.name.strip():
         raise HTTPException(400, "参数不对")
+    col_map = {"category": "category", "dynasty": "dynasty", "bank": "bank",
+               "note_type": "note_type", "printer": "printer",
+               "doc_type": "doc_type", "grade_co": "grade_co",
+               "series": "series", "material": "material"}
+    synced = 0
     with get_conn() as conn:
-        cur = conn.execute(
+        old_row = conn.execute(
+            "SELECT type, name FROM dict_entry WHERE id=?", (entry_id,)).fetchone()
+        if not old_row:
+            raise HTTPException(404, "条目不存在")
+        conn.execute(
             "UPDATE dict_entry SET type=?, name=?, aliases=?, sort=?, code=? WHERE id=?",
             (p.type, p.name.strip(), p.aliases, p.sort,
              (p.code or "").strip() or None, entry_id))
-        if cur.rowcount == 0:
-            raise HTTPException(404, "条目不存在")
-    return {"ok": True}
+        col = col_map.get(old_row["type"])
+        if p.sync_items and col and old_row["name"] != p.name.strip():
+            cur = conn.execute(
+                f"UPDATE item SET {col}=? WHERE {col}=?",
+                (p.name.strip(), old_row["name"]))
+            synced = cur.rowcount
+    return {"ok": True, "synced": synced}
 
 
 @router.delete("/dict/{entry_id}")

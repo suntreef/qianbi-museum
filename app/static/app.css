@@ -1349,3 +1349,26 @@ td[contenteditable]:focus { background: var(--card);
 }
 /* 卡片内嵌套卡片去双层边框 */
 .card .card { border: none; box-shadow: none; padding: 0; }
+
+/* v0.23 批量操作 / 卡片裁切 / 空状态 */
+.batch-bar { display: flex; flex-wrap: wrap; gap: var(--sp-2);
+  align-items: center; background: var(--card);
+  border: 1px solid var(--brand-line); border-radius: var(--r-l);
+  padding: 10px 14px; margin-bottom: var(--sp-3);
+  position: sticky; top: 8px; z-index: 40; box-shadow: var(--shadow-2); }
+.batch-bar .input { height: 36px; }
+.item-card { position: relative; }
+.card-check { position: absolute; top: 8px; right: 8px; z-index: 3;
+  width: 30px; height: 30px; border-radius: 50%;
+  background: rgba(255,255,255,.88); display: flex;
+  align-items: center; justify-content: center; cursor: pointer;
+  box-shadow: var(--shadow-1); }
+.card-check input { width: 17px; height: 17px; accent-color: var(--brand);
+  cursor: pointer; }
+.item-card .stage { aspect-ratio: 4 / 3; overflow: hidden; }
+.item-card .stage img.thumb { width: 100%; height: 100%;
+  object-fit: cover; display: block; }
+.dict-table .c-use { width: 76px; }
+.empty-guide { text-align: center; padding: var(--sp-6) var(--sp-4);
+  color: var(--ink-2); }
+.empty-guide .btn { margin-top: var(--sp-3); }

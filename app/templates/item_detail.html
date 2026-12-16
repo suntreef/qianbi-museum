@@ -75,7 +75,7 @@
     </div>
 
     <div class="card">
-      <div class="card-head"><span><svg class="ic"><use href="#i-chart"/></svg>估值变动历史</span></div>
+      <div class="card-head"><span><svg class="ic"><use href="#i-chart"/></svg>估值变动历史</span><span class="hint" id="vhTrend"></span></div><div id="vhSpark"></div>
       <div class="tblwrap" style="margin-top:0">
         <table id="vhist">
           <thead><tr><th>时间</th><th>旧值</th><th>新值</th><th>来源</th><th>经手人</th></tr></thead>
@@ -398,6 +398,19 @@ async function buildForm(d){
     };
   }
 
+  const vhVals = (d.value_history || []).filter(v => v.new_value != null)
+    .map(v => Number(v.new_value)).reverse();
+  if(vhVals.length >= 2){
+    const mx = Math.max(...vhVals), mn = Math.min(...vhVals), rg = (mx - mn) || 1;
+    const pts = vhVals.map((v, i) =>
+      `${(i / (vhVals.length - 1) * 100).toFixed(1)},${(34 - (v - mn) / rg * 30).toFixed(1)}`).join(' ');
+    document.getElementById('vhSpark').innerHTML =
+      `<svg viewBox="0 0 100 38" preserveAspectRatio="none" style="width:100%;height:56px">
+       <polyline points="${pts}" fill="none" stroke="var(--brand)" stroke-width="1.6"/></svg>`;
+    const diff = vhVals[vhVals.length-1] - vhVals[0];
+    document.getElementById('vhTrend').textContent =
+      `累计 ${diff >= 0 ? '+' : ''}${diff.toLocaleString()} 元`;
+  }
   const vh = document.querySelector('#vhist tbody');
   vh.innerHTML = '';
   for(const v of (d.value_history || [])){

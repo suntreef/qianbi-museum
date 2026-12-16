@@ -57,7 +57,7 @@ async function load(){
   const box = $('#list');
   box.innerHTML = '';
   if(!list.length){
-    box.innerHTML = '<div class="empty">清单还是空的——把想征集的藏品加进来</div>';
+    box.innerHTML = '<div class="empty-guide">清单还是空的——把想征集的藏品加进来，设好预算和优先级，征得后一键关联馆藏档案。</div>';
     return;
   }
   for(const w of list){

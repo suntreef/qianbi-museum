@@ -324,3 +324,93 @@ def recognition_quality_ep(days: int = 90, _: dict = Depends(require_admin)):
 def test_ai_config(_: dict = Depends(require_admin)):
     """用当前生效配置发一次最小请求，验证 Key / 地址 / 模型是否可用。"""
     return services_llm.test()
+
+
+# ---------- v0.23 字典引用计数 / 内置域名 / 批量操作 / 到期提醒 ----------
+_DICT_COLS = {"category": "category", "dynasty": "dynasty", "bank": "bank",
+              "note_type": "note_type", "printer": "printer",
+              "doc_type": "doc_type", "grade_co": "grade_co",
+              "series": "series", "material": "material"}
+
+
+@router.get("/dict-usage")
+def dict_usage(_: dict = Depends(require_any)):
+    from .adapters.registry import BUILTIN_DOMAINS
+    usage = {}
+    with get_conn() as conn:
+        for dtype, col in _DICT_COLS.items():
+            for r in conn.execute(
+                    f"SELECT {col} AS v, COUNT(*) AS n FROM item "
+                    f"WHERE {col} IS NOT NULL AND {col}<>'' GROUP BY {col}"):
+                usage[f"{dtype}:{r['v']}"] = r["n"]
+    builtin = [{"domain": d, "company": c}
+               for d, c in sorted(BUILTIN_DOMAINS.items())]
+    return {"usage": usage, "builtin_domains": builtin}
+
+
+class BatchUpdatePayload(BaseModel):
+    ids: list
+    est_value: float | None = None
+    location_id: int | None = None
+    status: str | None = None
+    tag: str | None = None
+    due_date: str | None = None
+
+
+@router.post("/items/batch-update")
+def items_batch_update(p: BatchUpdatePayload,
+                       user: dict = Depends(require_role("admin", "staff"))):
+    ids = [int(i) for i in p.ids][:500]
+    if not ids:
+        raise HTTPException(400, "未选择藏品")
+    sets, vals = [], []
+    if p.est_value is not None:
+        sets.append("est_value=?"); vals.append(p.est_value)
+    if p.location_id is not None:
+        sets.append("location_id=?"); vals.append(p.location_id or None)
+    if p.status:
+        sets.append("status=?"); vals.append(p.status)
+    if p.due_date is not None:
+        sets.append("due_date=?"); vals.append(p.due_date or None)
+    if not sets and not p.tag:
+        raise HTTPException(400, "没有要批量修改的字段")
+    ph = ",".join("?" * len(ids))
+    with get_conn() as conn:
+        if p.est_value is not None:
+            for r in conn.execute(
+                    f"SELECT id, est_value FROM item WHERE id IN ({ph})", ids):
+                if r["est_value"] != p.est_value:
+                    conn.execute(
+                        "INSERT INTO value_history(item_id, old_value, new_value,"
+                        " source, operator) VALUES(?,?,?,?,?)",
+                        (r["id"], r["est_value"], p.est_value, "批量改价",
+                         user.get("username", "")))
+        n = 0
+        if sets:
+            cur = conn.execute(
+                f"UPDATE item SET {', '.join(sets)}, "
+                f"updated_at=datetime('now','localtime') WHERE id IN ({ph})",
+                vals + ids)
+            n = cur.rowcount
+        if p.tag:
+            tag = p.tag.strip()
+            for r in conn.execute(
+                    f"SELECT id, tags FROM item WHERE id IN ({ph})", ids):
+                cur_tags = [t for t in (r["tags"] or "").split(",") if t]
+                if tag and tag not in cur_tags:
+                    cur_tags.append(tag)
+                    conn.execute("UPDATE item SET tags=? WHERE id=?",
+                                 (",".join(cur_tags), r["id"]))
+                    n += 1
+    return {"ok": True, "updated": n}
+
+
+@router.get("/due-reminders")
+def due_reminders(_: dict = Depends(require_any)):
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, item_code, name, status, due_date FROM item "
+            "WHERE status IN ('lent','consigned') AND due_date IS NOT NULL "
+            "AND due_date<>'' AND due_date <= date('now','localtime','+7 day') "
+            "ORDER BY due_date").fetchall()
+    return {"items": [dict(r) for r in rows]}

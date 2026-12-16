@@ -152,6 +152,38 @@ const SERIES_INFER = {
   '五铢钱系':['铜钱','汉'], '开元通宝系':['铜钱','唐'],
   '套子钱':['铜钱','清'], '五帝钱':['铜钱','清']
 };
+// 按品类折叠不相关字段：古钱不显示印刷厂/券种，纸币不显示朝代/文书
+const CAT_HIDE = {
+  '铜钱': ['printer','note_type','doc_type','bank'],
+  '银元': ['printer','note_type','doc_type'],
+  '金银币': ['printer','note_type','doc_type'],
+  '镍铝币': ['printer','note_type','doc_type'],
+  '纸币': ['dynasty','doc_type'],
+  '契约票证': ['printer','note_type','grade_co','grade_scale'],
+};
+function foldByCategory(card){
+  const cat = card.querySelector('[name=category]');
+  if(!cat) return;
+  const hide = CAT_HIDE[cat.value] || [];
+  card.querySelectorAll('.field').forEach(f => {
+    const inp = f.querySelector('[name],[data-field]');
+    const key = inp ? (inp.name || inp.dataset.field) : '';
+    if(key && key !== 'category') f.style.display = hide.includes(key) ? 'none' : '';
+  });
+}
+document.addEventListener('change', e => {
+  if(e.target.name === 'category'){
+    const card = e.target.closest('.card');
+    if(card) foldByCategory(card);
+  }
+});
+const _foldObs = new MutationObserver(() => {
+  document.querySelectorAll('#queue .card').forEach(foldByCategory);
+});
+document.addEventListener('DOMContentLoaded', () => {
+  const q = document.getElementById('queue');
+  if(q) _foldObs.observe(q, {childList: true, subtree: true});
+});
 const BADGE = {qr_cert:'二维码证书', qr_url:'二维码编号', ocr_label:'标签OCR', none:'未识别'};
 const dictCache = {};
 

@@ -81,6 +81,18 @@
 
 <section id="needPhotos" hidden style="margin-bottom:16px"></section>
 
+<div class="batch-bar" id="batchBar" hidden>
+  <b id="batchCount">已选 0 件</b>
+  <input class="input num-w" id="batchPrice" type="number" placeholder="批量估值">
+  <select class="input" id="batchLoc"><option value="">批量入库位…</option></select>
+  <select class="input" id="batchStatus"><option value="">批量改状态…</option>
+    <option value="in_stock">在库</option><option value="exhibited">展出中</option>
+    <option value="lent">借出</option><option value="reviewing">送评中</option></select>
+  <input class="input" id="batchTag" placeholder="加标签" style="width:110px">
+  <input class="input" id="batchDue" type="date" title="借出/送拍到期日">
+  <button class="btn primary sm" id="batchApply">应用</button>
+  <button class="btn ghost sm" id="batchClear">取消选择</button>
+</div>
 <div id="listContainer" class="view-mode-cards">
   <!-- 画廊展柜视图：白卡瀑布流 -->
   <div id="cards" class="cards"></div>
@@ -343,6 +355,8 @@ function renderCards(items){
     const subInfo = [it.dynasty || it.category, it.bank, it.note_type].filter(Boolean).join(' · ');
 
     card.innerHTML = `
+      <label class="card-check" onclick="event.stopPropagation()">
+        <input type="checkbox" class="sel" data-id="${it.id}"></label>
       <div class="stage">
         ${thumb}
         <div class="stage-badges">
@@ -389,6 +403,43 @@ function renderTable(items){
     tb.appendChild(tr);
   }
 }
+
+const SELECTED = new Set();
+function syncBatchBar(){
+  $('#batchBar').hidden = SELECTED.size === 0;
+  $('#batchCount').textContent = `已选 ${SELECTED.size} 件`;
+}
+document.addEventListener('change', e => {
+  if(e.target.classList && e.target.classList.contains('sel')){
+    const id = parseInt(e.target.dataset.id);
+    e.target.checked ? SELECTED.add(id) : SELECTED.delete(id);
+    syncBatchBar();
+  }
+});
+$('#batchClear').onclick = () => { SELECTED.clear();
+  document.querySelectorAll('.sel').forEach(c => c.checked = false); syncBatchBar(); };
+$('#batchApply').onclick = async () => {
+  const body = {ids: [...SELECTED]};
+  const price = $('#batchPrice').value; if(price) body.est_value = parseFloat(price);
+  const loc = $('#batchLoc').value; if(loc) body.location_id = parseInt(loc);
+  const st = $('#batchStatus').value; if(st) body.status = st;
+  const tag = $('#batchTag').value.trim(); if(tag) body.tag = tag;
+  const due = $('#batchDue').value; if(due) body.due_date = due;
+  if(Object.keys(body).length === 1) return alert('先填一项要批量修改的内容');
+  const r = await fetch('/api/items/batch-update', {method:'POST',
+    headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  const d = await r.json().catch(() => ({}));
+  if(r.ok){ alert(`已更新 ${d.updated} 件`); SELECTED.clear(); syncBatchBar(); search(page); }
+  else alert(d.detail || '批量更新失败');
+};
+fetch('/api/locations').then(r => r.json()).then(locs => {
+  const sel = $('#batchLoc');
+  (locs.items || locs || []).forEach(l => {
+    const op = document.createElement('option');
+    op.value = l.id; op.textContent = (l.parent_id ? ' └ ' : '') + l.name;
+    sel.appendChild(op);
+  });
+}).catch(() => {});
 
 function render(){
   if(!lastData) return;

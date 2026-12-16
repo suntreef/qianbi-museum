@@ -32,10 +32,15 @@
   <button class="btn primary" id="addBtn"><svg class="ic"><use href="#i-plus"/></svg>添加</button>
 </div>
 <div class="tblwrap">
-<table id="tbl" class="dict-table"><colgroup><col class="c-type"><col class="c-name"><col class="c-code"><col><col class="c-sort"><col class="c-act"></colgroup>
-  <thead><tr><th>类型</th><th>名称</th><th>编码</th><th>别名</th><th>排序</th><th></th></tr></thead>
+<table id="tbl" class="dict-table"><colgroup><col class="c-type"><col class="c-name"><col class="c-code"><col><col class="c-sort"><col class="c-use"><col class="c-act"></colgroup>
+  <thead><tr><th>类型</th><th>名称</th><th>编码</th><th>别名</th><th>排序</th><th>引用</th><th></th></tr></thead>
   <tbody></tbody>
 </table>
+</div>
+<div class="card" id="builtinCard" hidden>
+  <div class="card-head"><span>内置证书域名（只读，代码内置）</span>
+  <span class="hint">新公司域名在上方以「证书域名」类型登记即可生效</span></div>
+  <div id="builtinList" class="hint" style="line-height:2"></div>
 </div>
 
 <script>
@@ -50,8 +55,16 @@ async function j(url, opt){
   return r.json();
 }
 
+let USAGE = {};
 async function load(){
-  const all = await j('/api/dict-all');
+  const [all, usageResp] = await Promise.all([j('/api/dict-all'), j('/api/dict-usage')]);
+  USAGE = (usageResp && usageResp.usage) || {};
+  const bl = (usageResp && usageResp.builtin_domains) || [];
+  if(bl.length){
+    document.getElementById('builtinCard').hidden = false;
+    document.getElementById('builtinList').innerHTML =
+      bl.map(b => `<span class="chip c-grade">${b.domain} → ${b.company}</span>`).join(' ');
+  }
   const counts = {};
   all.forEach(e => counts[e.type] = (counts[e.type]||0) + 1);
   document.querySelectorAll('#typeFilter option').forEach(o => {
@@ -69,19 +82,27 @@ async function load(){
       <td contenteditable class="ecode">${e.code||''}</td>
       <td contenteditable class="ealias">${e.aliases||''}</td>
       <td contenteditable class="esort">${e.sort}</td>
+      <td class="num">${USAGE[e.type+':'+e.name] ? USAGE[e.type+':'+e.name]+' 件' : '<span class="hint">未用</span>'}</td>
       <td><button class="mini save">保存</button> <button class="mini del">删</button></td>`;
     tr.querySelector('.save').onclick = async () => {
+      const newName = tr.querySelector('.ename').textContent.trim();
+      const used = USAGE[e.type+':'+e.name] || 0;
+      let sync = false;
+      if(newName !== e.name && used > 0)
+        sync = confirm(`「${e.name}」被 ${used} 件藏品引用。改名为「${newName}」时，同步更新这些藏品吗？`);
       const d = await j('/api/dict/' + e.id, {method:'PUT',
         headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({type: e.type,
-          name: tr.querySelector('.ename').textContent.trim(),
+        body: JSON.stringify({type: e.type, name: newName,
           code: tr.querySelector('.ecode').textContent.trim() || null,
           aliases: tr.querySelector('.ealias').textContent.trim() || null,
-          sort: parseInt(tr.querySelector('.esort').textContent) || 50})});
-      if(d) toast('已保存');
+          sort: parseInt(tr.querySelector('.esort').textContent) || 50,
+          sync_items: sync})});
+      if(d){ toast(d.synced ? `已保存，同步 ${d.synced} 件藏品` : '已保存'); load(); }
     };
     tr.querySelector('.del').onclick = async () => {
-      if(!confirm(`删除「${e.name}」？`)) return;
+      const used = USAGE[e.type+':'+e.name] || 0;
+      if(!confirm(used ? `「${e.name}」被 ${used} 件藏品引用，删除后藏品上的该值保留但下拉不再出现。确定删除？`
+                       : `删除「${e.name}」？`)) return;
       await j('/api/dict/' + e.id, {method:'DELETE'});
       tr.remove();
     };

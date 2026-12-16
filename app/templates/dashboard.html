@@ -117,6 +117,13 @@ async function load(){
     {n: d.no_photo, t: '待补拍正面照', s: '档案缺主图，建议尽快补齐', u: '/items?__draft=1', i: 'camera'},
     {n: d.no_loc, t: '未归入库位', s: '在库藏品尚未分配展柜', u: '/items?__loc=none', i: 'map'},
   ].filter(x => x.n > 0);
+  try {
+    const due = await (await fetch('/api/due-reminders')).json();
+    (due.items || []).forEach(it => todos.unshift({
+      n: 1, t: `到期提醒：${it.name || it.item_code}`,
+      s: `${it.status === 'lent' ? '借出' : '送拍/寄售'}到期日 ${it.due_date}`,
+      u: '/items/' + it.id, i: 'clock'}));
+  } catch(e) {}
   $('#todos').innerHTML = todos.length ? todos.map(x => `
     <a class="todo-row" href="${x.u}">
       <span class="todo-ico">${ico(x.i)}</span>

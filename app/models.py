@@ -268,7 +268,9 @@ def init_db() -> None:
                          ("condition_st", "TEXT"), ("intro_text", "TEXT"),
                          ("intro_audio", "TEXT")):
             _ensure_column(conn, "item", col, ddl)
-        _ensure_column(conn, "dict_entry", "code", "TEXT")     # 品类/时代编码（编号体系用）
+        _ensure_column(conn, "dict_entry", "code", "TEXT")
+        _ensure_column(conn, "item", "tags", "TEXT")        # 自由标签（逗号分隔）
+        _ensure_column(conn, "item", "due_date", "TEXT")    # 借出/送拍到期日（提醒用）     # 品类/时代编码（编号体系用）
         _ensure_column(conn, "item", "pub_views", "INTEGER DEFAULT 0")  # 导览浏览数
         _ensure_column(conn, "location", "grid_x", "INTEGER")   # 场馆平面图坐标
         _ensure_column(conn, "location", "grid_y", "INTEGER")
