@@ -207,6 +207,22 @@ CREATE TABLE IF NOT EXISTS value_history (
 );
 CREATE INDEX IF NOT EXISTS idx_vhist_item ON value_history(item_id);
 
+-- 拍卖成交行情（参考锚点，不覆盖用户估值；pending=待确认匹配）
+CREATE TABLE IF NOT EXISTS auction_record (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    auction    TEXT,
+    lot_name   TEXT NOT NULL,
+    price      REAL,
+    price_type TEXT,                            -- 含佣成交 / 落槌
+    sale_date  TEXT,
+    source_url TEXT,
+    item_id    INTEGER REFERENCES item(id),
+    status     TEXT NOT NULL DEFAULT 'pending', -- pending/matched/ignored
+    created_at TEXT DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_auction_item ON auction_record(item_id);
+CREATE INDEX IF NOT EXISTS idx_auction_status ON auction_record(status);
+
 -- 批量识别任务：照片排队，后台线程限速逐张跑（人可以先走）
 CREATE TABLE IF NOT EXISTS batch_job (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
