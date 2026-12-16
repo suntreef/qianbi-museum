@@ -23,6 +23,7 @@ from pydantic import BaseModel
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
+from . import auction as auction_mod
 from . import models
 from .services import llm as services_llm
 from .services import intro as services_intro
@@ -505,6 +506,11 @@ def item_detail(item_id: int, user: dict = Depends(require_any)):
                      for p in photos]
     out["events"] = [dict(e) for e in events]
     out["value_history"] = [dict(v) for v in vhist]
+    with get_conn() as _c:
+        out["auction_anchors"] = [dict(a) for a in _c.execute(
+            "SELECT lot_name, price, price_type, sale_date, source_url, auction "
+            "FROM auction_record WHERE item_id=? AND status='matched' "
+            "ORDER BY sale_date, id", (item_id,))]
     out["attachments"] = atts
     out["acquisitions"] = acqs
     if out.get("intro_audio"):
@@ -1524,4 +1530,72 @@ def del_acquisition(acq_id: int, user: dict = Depends(require_staff)):
         cur = conn.execute("DELETE FROM acquisition WHERE id=?", (acq_id,))
         if cur.rowcount == 0:
             raise HTTPException(404, "记录不存在")
+    return {"ok": True}
+
+
+# ---------- 拍卖成交行情（v0.25.0） ----------
+@router.post("/auction/sync")
+def auction_sync(_: dict = Depends(require_admin)):
+    url = get_setting("auction_source", auction_mod.DEFAULT_SOURCE)
+    try:
+        with get_conn() as conn:
+            return {"ok": True, "source": url,
+                    **auction_mod.sync_from_source(conn, url)}
+    except Exception as e:
+        raise HTTPException(502, f"行情数据源拉取失败: {e}")
+
+
+@router.post("/auction/source")
+def auction_set_source(url: str = Form(...), _: dict = Depends(require_admin)):
+    set_setting("auction_source", url.strip())
+    return {"ok": True, "source": url.strip()}
+
+
+@router.get("/auction/source")
+def auction_get_source(_: dict = Depends(require_admin)):
+    return {"source": get_setting("auction_source", auction_mod.DEFAULT_SOURCE)}
+
+
+@router.post("/auction/upload")
+async def auction_upload(file: UploadFile = File(...),
+                         _: dict = Depends(require_admin)):
+    raw = await file.read()
+    try:
+        payload = auction_mod.parse_upload(file.filename or "", raw)
+    except Exception as e:
+        raise HTTPException(400, f"文件解析失败: {e}")
+    with get_conn() as conn:
+        return {"ok": True, **auction_mod.import_records(conn, payload)}
+
+
+@router.get("/auction/records")
+def auction_records(status: str = "pending", _: dict = Depends(require_admin)):
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT a.*, i.name AS item_name FROM auction_record a "
+            "LEFT JOIN item i ON i.id=a.item_id WHERE a.status=? "
+            "ORDER BY a.price DESC", (status,)).fetchall()
+        counts = {r[0]: r[1] for r in conn.execute(
+            "SELECT status, COUNT(*) FROM auction_record GROUP BY status")}
+    return {"records": [dict(r) for r in rows], "counts": counts}
+
+
+@router.post("/auction/records/{rec_id}/confirm")
+def auction_confirm(rec_id: int, item_id: int = Form(...),
+                    _: dict = Depends(require_admin)):
+    with get_conn() as conn:
+        if not conn.execute("SELECT 1 FROM item WHERE id=?", (item_id,)).fetchone():
+            raise HTTPException(404, "藏品不存在")
+        conn.execute("UPDATE auction_record SET item_id=?, status='matched' "
+                     "WHERE id=?", (item_id, rec_id))
+        conn.commit()
+    return {"ok": True}
+
+
+@router.post("/auction/records/{rec_id}/ignore")
+def auction_ignore(rec_id: int, _: dict = Depends(require_admin)):
+    with get_conn() as conn:
+        conn.execute("UPDATE auction_record SET status='ignored' WHERE id=?",
+                     (rec_id,))
+        conn.commit()
     return {"ok": True}
