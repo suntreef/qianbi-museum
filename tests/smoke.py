@@ -900,5 +900,11 @@ with TestClient(app) as c:
           and _r.get("fields", {}).get("name") == "AI补的名称"
           and _r.get("ai_provider") == "free.ai", str(_r)[:200])
 
+    # ---------- 识别质量面板（v0.20.0） ----------
+    _q = c.get("/api/admin/recognition-quality?days=90").json()
+    check("识别质量面板", _q.get("ok") is True and _q.get("total", 0) >= 1
+          and any(f["field"] == "cert_no" for f in _q["field_completeness"])
+          and "ai" in _q and "by_company" in _q, str(_q)[:200])
+
 print(f"\n== 冒烟测试完成：{ok_count} 项通过 / {fail_count} 项失败 ==")
 sys.exit(1 if fail_count else 0)

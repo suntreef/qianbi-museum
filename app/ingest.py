@@ -202,6 +202,7 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False,
         page_text, page_fields = "", {}
         ocr_fields, compare_ocr_fields, compare_ocr_text = {}, {}, ""
         ai_fields, ai_provider = {}, ""
+        ai_attempted, ai_filled, indra_used = False, [], False
         field_check = {"compared": False, "conflicts": []}
         qr_url = qr.decode_qr(tmp)
         # 过滤背面公众号关注码（如闻德背面 weixin.qq.com/r/...），不作证书查询链接
@@ -283,6 +284,7 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False,
             except Exception:
                 indra_text = None
             if indra_text:
+                indra_used = True
                 for k, v in rules.parse_label_ocr(indra_text).items():
                     ocr_fields.setdefault(k, v)
                 if not ocr_text:
@@ -311,6 +313,7 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False,
             _missing = [k for k in _key_fields if not fields.get(k)]
             if (_missing or field_check.get("conflicts")) \
                     and services_llm.ai_available():
+                ai_attempted = True
                 try:
                     ai_fields, ai_provider = services_llm.recognize_label(
                         tmp, ocr_text or "")
@@ -321,6 +324,7 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False,
                     for k, v in ai_fields.items():
                         if not fields.get(k):
                             fields[k] = v
+                            ai_filled.append(k)
                         elif str(fields[k]).strip() != str(v).strip():
                             ai_conflicts.append(
                                 {"field": k, "current": fields[k], "ai": v})
@@ -382,6 +386,8 @@ def ingest_label(image_bytes: bytes, dual_ocr: bool = False,
                      "ocr_fields": ocr_fields, "compared_ocr_fields": compare_ocr_fields,
                      "field_check": field_check, "qr_url": qr_url,
                      "ai_fields": ai_fields, "ai_provider": ai_provider,
+                     "ai_attempted": ai_attempted, "ai_filled": ai_filled,
+                     "indra_used": indra_used,
                      "position": position, "page_text": page_text[:2000],
                      "ocr_text": (ocr_text or "")[:2000],
                      "compared_ocr_text": (compare_ocr_text or "")[:2000]},

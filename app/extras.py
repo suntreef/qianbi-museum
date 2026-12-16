@@ -20,6 +20,7 @@ from .auth import require_role
 from .config import DATA_DIR, DB_PATH, PHOTO_DIR, PUB_TOKEN
 from .models import get_conn, get_setting, set_setting
 from .services import freeai
+from .services import quality as services_quality
 from .services import llm as services_llm
 from .services import photos
 from .services import reprocess as services_reprocess
@@ -309,6 +310,14 @@ def save_ai_config(p: _AIConfigPayload, _: dict = Depends(require_admin)):
     services_llm.configure(api_key=key, base_url=base, model=model)
     return {"ok": True, "status": services_llm.status(),
             "msg": "已保存并立即生效"}
+
+
+@router.get("/admin/recognition-quality")
+def recognition_quality_ep(days: int = 90, _: dict = Depends(require_admin)):
+    """识别质量面板数据：完整率/冲突/AI补空/人工修正率（近 N 天）。"""
+    days = max(7, min(int(days), 365))
+    with get_conn() as conn:
+        return {"ok": True, **services_quality.recognition_quality(conn, days)}
 
 
 @router.post("/admin/ai-config/test")

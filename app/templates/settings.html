@@ -3,7 +3,7 @@
 <div class="page-head">
   <div class="page-head-left">
     <h2>站点设置</h2>
-    <p class="sub">馆名、AI 接入与历史档案整理。</p>
+    <p class="sub">馆名、AI 接入、识别质量与历史档案整理。</p>
   </div>
 </div>
 
@@ -76,6 +76,19 @@
     部分模型对新用户有免费试用额度，但走的是按量计费的开发者账户，不等同于豆包 App 的免费聊天。
     若想完全免费，用「智谱免费档」快捷填入即可。
   </div>
+</div>
+
+<!-- 识别质量面板：完整率/冲突/AI补空/人工修正率 -->
+<div class="card" id="qCard">
+  <div class="card-head">
+    <span><svg class="ic"><use href="#i-activity"/></svg>识别质量面板</span>
+    <span class="hint" id="qState">读取中…</span>
+  </div>
+  <p class="hint" style="margin:0 0 12px">
+    近 90 天识别记录统计。完整率 = 关键字段识别到的比例；
+    人工修正率 = 已确认藏品最终值与识别值不同的比例（近似识别错误率）。
+  </p>
+  <div id="qBody"></div>
 </div>
 
 <!-- 历史档案整理：把新版清洗规则回溯应用到存量数据 -->
@@ -217,6 +230,65 @@ document.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => {
     '」的地址与模型；还需填入对应 API Key，再点「保存并启用」。';
 });
 loadAI();
+
+
+/* ---------- 识别质量面板 ---------- */
+function qBar(rate){
+  if(rate==null) return '<span class="hint">—</span>';
+  const color = rate>=90 ? '#2e9e5b' : (rate>=70 ? '#d99a16' : '#d9534f');
+  return '<span style="display:inline-block;width:90px;height:8px;background:#e8e8e8;border-radius:4px;vertical-align:middle">' +
+    '<span style="display:block;height:8px;border-radius:4px;background:'+color+';width:'+rate+'%"></span></span> ' + rate + '%';
+}
+function qTable(head, rows){
+  if(!rows.length) return '<p class="hint">暂无数据</p>';
+  return '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px">' +
+    '<tr>' + head.map(h=>'<th style="text-align:left;padding:6px 8px;border-bottom:1px solid #ddd">'+h+'</th>').join('') + '</tr>' +
+    rows.map(r=>'<tr>'+r.map(c=>'<td style="padding:6px 8px;border-bottom:1px solid #f0f0f0">'+c+'</td>').join('')+'</tr>').join('') +
+    '</table></div>';
+}
+async function loadQuality(){
+  const d = await j('/api/admin/recognition-quality?days=90');
+  const body = $('#qBody');
+  if(!d || !d.ok){ $('#qState').textContent='读取失败'; return; }
+  $('#qState').textContent = '共 ' + d.total + ' 次识别';
+  if(!d.total){ body.innerHTML = '<p class="hint">还没有识别记录，拍几张标签入库后这里就有数据了。</p>'; return; }
+  const ai = d.ai || {};
+  let html = '<p style="margin:0 0 12px">识别路径：' +
+    d.by_engine.map(e=>e.engine+' '+e.n+' 次（'+e.rate+'%）').join(' · ') +
+    '<br>AI 补空：尝试 '+(ai.attempted||0)+' 次，成功 '+(ai.succeeded||0)+' 次' +
+    (ai.success_rate!=null ? '（'+ai.success_rate+'%）' : '') +
+    '，共补齐 '+(ai.filled_fields||0)+' 个字段' +
+    ((ai.providers||[]).length ? '；服务商：'+ai.providers.map(p=>p.name+'×'+p.n).join('、') : '') +
+    '</p>';
+  html += '<h4 style="margin:14px 0 6px">关键字段完整率</h4>' + qTable(['字段','完整率','识别到'],
+    d.field_completeness.map(f=>[f.label, qBar(f.rate), f.filled+' / '+d.total]));
+  html += '<h4 style="margin:14px 0 6px">按评级公司</h4>' + qTable(['公司','次数','完整率','冲突','AI补空','人工修正率'],
+    d.by_company.map(c=>[c.company, c.n, qBar(c.completeness), c.conflicts, c.ai_filled,
+      c.correction_rate==null?'—':c.correction_rate+'%']));
+  if(d.conflict_fields.length)
+    html += '<h4 style="margin:14px 0 6px">证书页 vs OCR 冲突字段</h4><p>' +
+      d.conflict_fields.map(f=>f.label+'×'+f.n).join('、') + '</p>';
+  if(d.ai_conflict_fields.length)
+    html += '<h4 style="margin:14px 0 6px">AI vs 已有值冲突字段</h4><p>' +
+      d.ai_conflict_fields.map(f=>f.label+'×'+f.n).join('、') + '</p>';
+  if(d.correction_fields.length)
+    html += '<h4 style="margin:14px 0 6px">人工修正率（识别后被改掉）</h4>' + qTable(['字段','修正率','修正/总数'],
+      d.correction_fields.map(f=>[f.label, f.rate+'%', f.corrected+' / '+f.base]));
+  if(d.cert_fetch.length)
+    html += '<h4 style="margin:14px 0 6px">证书页抓取成功率</h4><p>' +
+      d.cert_fetch.map(f=>f.adapter+' '+f.ok+'/'+f.n+'（'+f.rate+'%）').join(' · ') + '</p>';
+  if(d.trend.length)
+    html += '<h4 style="margin:14px 0 6px">近 14 天趋势</h4><p class="hint">' +
+      d.trend.map(t=>t.day.slice(5)+' '+t.n+'次/'+(t.completeness==null?'—':t.completeness+'%')).join(' · ') + '</p>';
+  if(d.problems.length)
+    html += '<h4 style="margin:14px 0 6px">最近问题记录</h4>' + qTable(['时间','公司','藏品','缺字段','冲突'],
+      d.problems.map(p=>[(p.created_at||'').slice(5,16), p.company,
+        p.item_id ? '<a href="/items/'+p.item_id+'">'+(p.name||('#'+p.item_id))+'</a>' : (p.name||'—'),
+        p.missing.join('、')||'—',
+        (p.conflicts.concat(p.ai_conflicts.map(x=>'AI:'+x)).join('、')||'—')]));
+  body.innerHTML = html;
+}
+loadQuality();
 
 /* ---------- 历史档案整理 ---------- */
 function reOpts(){
