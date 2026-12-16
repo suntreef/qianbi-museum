@@ -213,3 +213,10 @@ def users_page(request: Request):
     if user["role"] != "admin":
         return RedirectResponse("/items", 303)
     return templates.TemplateResponse(request, "users.html", _ctx(request))
+
+
+@router.get("/auction")
+def auction_page(request: Request):
+    if not _authed(request):
+        return RedirectResponse("/login", 303)
+    return templates.TemplateResponse(request, "auction.html", _ctx(request))
