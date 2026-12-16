@@ -1281,3 +1281,29 @@ tr.rowlink { cursor: pointer; }
   :root:not([data-theme="light"]) .tabbar a { color: var(--ink-3); }
   :root:not([data-theme="light"]) .tabbar a.active { color: var(--brand-ink); }
 }
+
+/* v0.21.1 高分屏自适应：内容区在侧边栏右侧居中，随视口放宽 */
+.recent-row img { width: 40px; height: 40px; border-radius: var(--r-s);
+  object-fit: cover; border: 1px solid var(--line);
+  background: var(--bg); flex-shrink: 0; }
+@media (min-width: 1024px) {
+  main { margin-left: auto; margin-right: auto; }
+  body:has(.tabbar) main {
+    max-width: 1180px;
+    margin-left: max(232px, calc(208px + (100vw - 208px - 1180px) / 2));
+    margin-right: auto;
+  }
+  .fab-bar { left: max(232px, calc(208px + (100vw - 208px - 1180px) / 2));
+    right: auto; width: min(1180px, calc(100vw - 232px)); }
+}
+@media (min-width: 1600px) {
+  body:has(.tabbar) main {
+    max-width: 1440px;
+    margin-left: max(232px, calc(208px + (100vw - 208px - 1440px) / 2));
+  }
+  .fab-bar { left: max(232px, calc(208px + (100vw - 208px - 1440px) / 2));
+    width: min(1440px, calc(100vw - 232px)); }
+}
+/* 统计卡横滑容器给 hover 上浮留出顶部空间，避免边框被裁 */
+#statsbar { padding-top: 6px; margin-top: -6px; }
+#statsbar .stat-card[data-stat]:hover { transform: none; }
