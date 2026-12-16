@@ -1307,3 +1307,45 @@ tr.rowlink { cursor: pointer; }
 /* 统计卡横滑容器给 hover 上浮留出顶部空间，避免边框被裁 */
 #statsbar { padding-top: 6px; margin-top: -6px; }
 #statsbar .stat-card[data-stat]:hover { transform: none; }
+
+/* v0.22 对齐与间距统一 */
+.fieldrow > label { display: flex; flex-direction: column; gap: 5px;
+  font-size: var(--fs-xs); font-weight: 500; color: var(--ink-2); }
+.fieldrow > label .input { font-size: var(--fs-m); color: var(--ink); }
+.btns { display: flex; flex-wrap: wrap; gap: var(--sp-2);
+  align-items: center; margin-top: var(--sp-3); }
+.btns .btn { flex: 0 1 auto; min-width: 132px; }
+.filters { align-items: center; }
+.filters .input, .addrow .input { height: var(--ctl-h); }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 9px 12px; text-align: left; vertical-align: middle; }
+thead th { font-size: var(--fs-xs); color: var(--ink-2); font-weight: 600;
+  background: var(--gray-bg); white-space: nowrap; }
+tbody td { border-bottom: 1px solid var(--hair); }
+td select, td .input { height: 32px; padding: 0 8px; font-size: var(--fs-s);
+  border: 1px solid var(--line-strong); border-radius: var(--r-s);
+  background: var(--card); color: var(--ink); }
+td[contenteditable] { border-radius: var(--r-s); outline: none;
+  transition: background var(--dur-fast), box-shadow var(--dur-fast); }
+td[contenteditable]:hover { background: var(--gold-soft); }
+td[contenteditable]:focus { background: var(--card);
+  box-shadow: inset 0 0 0 1.5px var(--brand); }
+.dict-table { table-layout: fixed; }
+.dict-table .c-type { width: 76px; } .dict-table .c-name { width: 22%; }
+.dict-table .c-code { width: 13%; } .dict-table .c-sort { width: 72px; }
+.dict-table .c-act { width: 118px; }
+.dict-table td.esort { font-family: var(--mono); }
+.dict-table td:last-child { white-space: nowrap; }
+@media (max-width: 720px) {
+  .dict-table .c-code, .dict-table td.ecode,
+  .dict-table th:nth-child(3) { display: none; }
+}
+/* 详情页桌面：hero 与内容板同宽，规格三列，舞台限高 */
+@media (min-width: 1024px) {
+  .nmc-hero { margin: calc(-1 * var(--sp-5)) calc(-1 * var(--sp-6)) 0;
+    border-radius: 0 0 var(--r-l) var(--r-l); }
+  .nmc-hero .hero-specs { grid-template-columns: repeat(3, 1fr); }
+  .vault-main-stage { max-height: 560px; }
+}
+/* 卡片内嵌套卡片去双层边框 */
+.card .card { border: none; box-shadow: none; padding: 0; }

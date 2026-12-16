@@ -32,7 +32,7 @@
   <button class="btn primary" id="addBtn"><svg class="ic"><use href="#i-plus"/></svg>添加</button>
 </div>
 <div class="tblwrap">
-<table id="tbl">
+<table id="tbl" class="dict-table"><colgroup><col class="c-type"><col class="c-name"><col class="c-code"><col><col class="c-sort"><col class="c-act"></colgroup>
   <thead><tr><th>类型</th><th>名称</th><th>编码</th><th>别名</th><th>排序</th><th></th></tr></thead>
   <tbody></tbody>
 </table>
@@ -52,6 +52,11 @@ async function j(url, opt){
 
 async function load(){
   const all = await j('/api/dict-all');
+  const counts = {};
+  all.forEach(e => counts[e.type] = (counts[e.type]||0) + 1);
+  document.querySelectorAll('#typeFilter option').forEach(o => {
+    if(o.value && counts[o.value]) o.textContent = o.textContent.replace(/（\d+）$/,'') + `（${counts[o.value]}）`;
+  });
   const tf = $('#typeFilter').value, kw = $('#kw').value.trim();
   const tb = $('#tbl tbody');
   tb.innerHTML = '';
