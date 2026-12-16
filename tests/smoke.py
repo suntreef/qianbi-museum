@@ -906,5 +906,26 @@ with TestClient(app) as c:
           and any(f["field"] == "cert_no" for f in _q["field_completeness"])
           and "ai" in _q and "by_company" in _q, str(_q)[:200])
 
+    # ---------- 拍卖成交行情（v0.25.0） ----------
+    _payload = {"auction": "测试拍卖会", "sale_date": "2026-12-15",
+                "source_url": "http://example.com/a",
+                "records": [
+                    {"lot_name": "清代乾隆通宝宝泉雕母", "price": 837800, "price_type": "含佣成交"},
+                    {"lot_name": "西辽天感元宝大钱", "price": 920400, "price_type": "含佣成交"},
+                    {"lot_name": "无价格品", "price": None}]}
+    import io as _io, json as _json
+    _r = c.post("/api/auction/upload", files={"file": ("t.json", _io.BytesIO(_json.dumps(_payload).encode()), "application/json")}).json()
+    check("拍卖行情导入", _r.get("added") == 2 and _r.get("skipped") == 1, str(_r))
+    _r2 = c.post("/api/auction/upload", files={"file": ("t.json", _io.BytesIO(_json.dumps(_payload).encode()), "application/json")}).json()
+    check("拍卖行情去重", _r2.get("added") == 0, str(_r2))
+    _pend = c.get("/api/auction/records?status=pending").json()
+    check("待确认清单", len(_pend["records"]) >= 2
+          and all(x["source_url"] for x in _pend["records"]), str(_pend["counts"]))
+    _rec = _pend["records"][0]
+    _r3 = c.post(f"/api/auction/records/{_rec['id']}/confirm", data={"item_id": iid}).json()
+    _det = c.get(f"/api/items/{iid}").json()
+    check("确认关联锚点", _r3.get("ok") and len(_det.get("auction_anchors", [])) == 1, str(_det.get("auction_anchors")))
+    check("行情页", c.get("/auction").status_code == 200)
+
 print(f"\n== 冒烟测试完成：{ok_count} 项通过 / {fail_count} 项失败 ==")
 sys.exit(1 if fail_count else 0)
