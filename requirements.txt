@@ -1,6 +1,6 @@
 # 版本锁定：保证 NAS 上任何时间构建都和当前测试过的版本一致
 # （含两个 OCR 引擎；Dependabot 每周检查更新，升级走 PR + CI 测试）
-fastapi==0.168.1
+fastapi==0.168.3
 uvicorn[standard]==0.57.0
 jinja2==3.1.6
 python-multipart==0.0.34
