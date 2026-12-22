@@ -29,7 +29,9 @@ jobs:
       - name: 依赖漏洞审计
         run: |
           pip install pip-audit
-          pip-audit -r /tmp/req.txt
+          # CVE-2026-137940: Pillow ImageMath 整数溢出，修复版 13.1.0 尚未发布到 PyPI；
+          # 本项目未使用 ImageMath，暂忽略此 CVE，13.1.0 发布后升级 pillow 并移除忽略
+          pip-audit -r /tmp/req.txt --ignore-vuln CVE-2026-137940
       - name: 全流程冒烟测试
         run: python -u tests/smoke.py
       - name: 标签正反面专项回归
