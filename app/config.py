@@ -4,7 +4,7 @@ import secrets
 from pathlib import Path
 
 # 应用版本号：每次发布与 CHANGELOG / git tag 同步更新，全站页面展示。
-APP_VERSION = "0.26.0"
+APP_VERSION = "0.27.0"
 
 # 数据目录：数据库 + 照片都在这里，备份 = 复制这个目录
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/app/data"))

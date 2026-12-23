@@ -1389,3 +1389,94 @@ td[contenteditable]:focus { background: var(--card);
 .anchor-nav a { background: var(--card); border: 1px solid var(--line);
   border-radius: 999px; padding: 6px 14px; font-size: var(--fs-s);
   color: var(--ink); text-decoration: none; box-shadow: var(--shadow-1); }
+
+/* ===== v0.27 视觉重构：现代博物馆图录 =====
+   墨色正文 / 纸白底 / 朱红印章点缀 / 金细线；去卡片化，排版分层级 */
+:root {
+  --bg: oklch(96.5% 0.008 85);
+  --card: oklch(99% 0.004 85);
+  --ink: oklch(24% 0.012 60);
+  --ink-2: oklch(46% 0.012 65);
+  --ink-3: oklch(62% 0.010 70);
+  --line: oklch(89% 0.010 80);
+  --line-strong: oklch(82% 0.012 78);
+  --brand: oklch(42% 0.14 22);
+  --brand-h: oklch(37% 0.14 22);
+  --brand-ink: oklch(38% 0.13 22);
+  --brand-soft: oklch(95% 0.02 25);
+  --brand-line: oklch(85% 0.045 25);
+  --gold: oklch(66% 0.09 80);
+  --gold-line: oklch(86% 0.045 82);
+  --shadow-1: 0 1px 2px oklch(24% 0.02 60 / .05);
+  --shadow-2: 0 8px 28px oklch(24% 0.02 60 / .10);
+}
+body { letter-spacing: .01em; }
+h1, h2, .page-head h2 { letter-spacing: .04em; }
+.num, .stat-card .v, td.num, .card-price, .card-code {
+  font-variant-numeric: tabular-nums; }
+/* 去卡片化：内容卡改发丝线分区 */
+.card { border: none; box-shadow: none; background: transparent;
+  border-top: 1px solid var(--line); border-radius: 0;
+  padding-left: 0; padding-right: 0; }
+.card-head { border-bottom: none; padding-bottom: var(--sp-2); }
+.card-head > span:first-child { font-size: 16px; letter-spacing: .06em; }
+/* 藏品卡保留实体感：展柜打光舞台 */
+.item-card { background: var(--card); border: 1px solid var(--line);
+  border-radius: 10px; overflow: hidden; box-shadow: var(--shadow-1);
+  transition: transform .25s ease, box-shadow .25s ease; }
+.item-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-2); }
+.item-card .stage {
+  background: radial-gradient(120% 100% at 50% 0%,
+    oklch(32% 0.02 60) 0%, oklch(20% 0.015 55) 100%); }
+.item-card .body h3 { font-size: 16px; letter-spacing: .03em; }
+/* 状态印章：朱红方章 */
+.chip { border-radius: 3px; font-weight: 600; letter-spacing: .12em;
+  padding: 2px 7px 2px 9px; }
+.chip.c-in_stock { background: transparent; color: var(--brand);
+  border: 1.5px solid var(--brand); }
+.chip.c-exhibited { background: var(--brand); color: #fff;
+  border: 1.5px solid var(--brand); }
+.chip.c-draft { background: transparent; color: var(--ink-2);
+  border: 1.5px dashed var(--ink-3); }
+.chip.c-lent, .chip.c-reviewing { background: transparent;
+  color: var(--gold-ink, #8a6a33); border: 1.5px solid var(--gold); }
+.chip.c-grade { border-radius: 999px; letter-spacing: .02em; }
+/* 统计卡：图录大数字，去框 */
+.stat-card { background: transparent; border: none;
+  border-left: 2px solid var(--gold-line); border-radius: 0;
+  box-shadow: none; }
+.stat-card:hover { border-left-color: var(--brand); transform: none; }
+.stat-card.active { border-left-color: var(--brand);
+  background: var(--brand-soft); }
+.stat-card .v { font-size: 26px; font-weight: 650; letter-spacing: .01em; }
+.stat-card .k { letter-spacing: .14em; font-size: 12px; }
+/* 按钮与输入：收边框、强焦点 */
+.btn { border-radius: 8px; letter-spacing: .04em; }
+.input { border-radius: 8px; background: var(--card); }
+.input:focus, .btn:focus-visible, a:focus-visible {
+  outline: 2px solid var(--brand-line); outline-offset: 1px; }
+/* 表格：发丝线 */
+.tblwrap { border: none; border-radius: 0; background: transparent;
+  box-shadow: none; }
+.tblwrap th { background: transparent; border-bottom: 2px solid var(--ink);
+  letter-spacing: .1em; font-size: 12px; }
+.tblwrap td { border-bottom: 1px solid var(--line); }
+/* 入场微动效 */
+@keyframes qm-rise { from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; } }
+.item-card, .stat-card, .todo-row, .recent-row {
+  animation: qm-rise .45s ease both; }
+.item-card:nth-child(2n) { animation-delay: .04s; }
+.item-card:nth-child(3n) { animation-delay: .08s; }
+.item-card:nth-child(4n) { animation-delay: .12s; }
+@media (prefers-reduced-motion: reduce) {
+  .item-card, .stat-card, .todo-row, .recent-row { animation: none; }
+  .item-card { transition: none; }
+}
+/* 侧边栏：墨色馆名 + 朱红选中线 */
+@media (min-width: 1024px) {
+  .side-nav a.active, .sidebar a.active {
+    box-shadow: inset 3px 0 0 var(--brand); }
+}
+.stat-card.active { border: none; border-left: 3px solid var(--brand);
+  background: linear-gradient(90deg, var(--brand-soft), transparent 70%); }
