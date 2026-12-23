@@ -10,6 +10,8 @@
 </div>
 <section class="statsbar" id="stats"></section>
 <div class="filters">
+  <input class="input" id="houseFilter" placeholder="按拍卖行/品名筛选" style="max-width:220px">
+  <button class="btn sm" id="batchIgnore" hidden>忽略已选</button>
   <button class="mini on" data-st="pending">待确认</button>
   <button class="mini" data-st="matched">已匹配</button>
   <button class="mini" data-st="ignored">已忽略</button>
@@ -25,8 +27,13 @@ async function load(){
       `<div class="stat"><b>${c[k]||0}</b><span>${({pending:'待确认',matched:'已匹配',ignored:'已忽略'})[k]}</span></div>`).join('');
   const list = document.getElementById('list');
   if(!r.records.length){ list.innerHTML = '<p class="hint">暂无记录，点右上角检查更新导入行情，或上传 JSON/CSV。</p>'; return; }
-  list.innerHTML = r.records.map(x => `
+  const kw = document.getElementById('houseFilter').value.trim();
+  const recs = kw ? r.records.filter(x =>
+    (x.auction + x.lot_name).includes(kw)) : r.records;
+  document.getElementById('batchIgnore').hidden = cur !== 'pending' || !recs.length;
+  list.innerHTML = recs.map(x => `
     <div class="card" style="margin:8px 0;padding:12px">
+      ${cur==='pending' ? `<input type="checkbox" class="rec-sel" value="${x.id}"> ` : ''}
       <b>${esc(x.lot_name)}</b>
       <span class="num"> ¥${Number(x.price).toLocaleString()}（${esc(x.price_type)}）</span>
       <div class="hint">${esc(x.auction)} · ${esc(x.sale_date)}（中国时间） ·
@@ -61,6 +68,16 @@ document.getElementById('upFile').onchange = async (e) => {
   const r = await j('/api/auction/upload', {method:'POST', body:fd});
   alert(r.ok ? `导入 ${r.added} 条，匹配 ${r.matched} 条，待确认 ${r.pending} 条` : (r.detail||'导入失败'));
   load();
+};
+document.getElementById('houseFilter').oninput = load;
+document.getElementById('batchIgnore').onclick = async () => {
+  const ids = [...document.querySelectorAll('.rec-sel:checked')]
+    .map(c => parseInt(c.value));
+  if(!ids.length) return alert('先勾选要忽略的记录');
+  if(!confirm(`忽略选中的 ${ids.length} 条？`)) return;
+  const r = await j('/api/auction/records/batch-ignore', {method:'POST',
+    headers:{'Content-Type':'application/json'}, body: JSON.stringify({ids})});
+  alert(r.ok ? `已忽略 ${r.ignored} 条` : '操作失败'); load();
 };
 load();
 </script>

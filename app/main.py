@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from . import models
 from .api import router as api_router
 from .auth import current_user, ensure_default_admin
+from .auction import start_auto_sync
 from .backup import start_daily
 from .batch import start_worker
 from .config import APP_VERSION, PHOTO_DIR, PUB_TOKEN, STATIC_DIR
@@ -29,6 +30,7 @@ async def lifespan(_: FastAPI):
     services_llm.load_from_db()   # 恢复网页内 AI 配置（必须在 init_db 之后）
     start_worker()
     start_daily()
+    start_auto_sync()
     yield
 
 

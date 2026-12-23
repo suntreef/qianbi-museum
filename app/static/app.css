@@ -1384,3 +1384,8 @@ td[contenteditable]:focus { background: var(--card);
 .filters .num-w, .frow .num-w { width: 112px !important; }
 .filters.dims .input { flex: 1 1 150px; min-width: 0; }
 .filters.dims .input.num-w { flex: 0 1 112px; }
+.anchor-nav { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0;
+  position: sticky; top: 8px; z-index: 30; }
+.anchor-nav a { background: var(--card); border: 1px solid var(--line);
+  border-radius: 999px; padding: 6px 14px; font-size: var(--fs-s);
+  color: var(--ink); text-decoration: none; box-shadow: var(--shadow-1); }

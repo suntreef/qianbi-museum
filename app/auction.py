@@ -108,3 +108,36 @@ def sync_from_source(conn, index_url: str) -> dict:
             "added": sum(r["added"] for r in results),
             "matched": sum(r["matched"] for r in results),
             "pending": sum(r["pending"] for r in results)}
+
+
+def start_auto_sync():
+    """后台每周自动同步拍卖行情（启动后检查，距上次 >6 天才拉）。"""
+    import threading
+    import time
+    from datetime import datetime
+
+    def _loop():
+        time.sleep(120)
+        while True:
+            try:
+                from .models import get_conn, get_setting, set_setting
+                last = get_setting("auction_auto_sync_at", "")
+                due = True
+                if last:
+                    try:
+                        due = (datetime.now() - datetime.strptime(
+                            last, "%Y-%m-%d %H:%M:%S")).days >= 6
+                    except Exception:
+                        due = True
+                if due:
+                    src = get_setting("auction_source_url", "") or DEFAULT_SOURCE
+                    with get_conn() as conn:
+                        r = sync_from_source(conn, src)
+                    set_setting("auction_auto_sync_at",
+                                datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+                    set_setting("auction_auto_sync_added", str(r["added"]))
+            except Exception:
+                pass
+            time.sleep(12 * 3600)
+
+    threading.Thread(target=_loop, daemon=True, name="auction-sync").start()

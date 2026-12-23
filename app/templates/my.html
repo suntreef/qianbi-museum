@@ -106,6 +106,9 @@
     <span class="m-body"><b>导出全库 ZIP</b><small>档案 + 影像打包带走</small></span>
     <svg class="ic m-arrow"><use href="#i-chev"/></svg>
   </a>
+  <a class="menu-row" href="#" id="backupVerify">
+    <span class="m-body"><b>校验最新备份</b><small id="backupVerifyHint">完整性校验，不覆盖现库</small></span>
+  </a>
   <a class="menu-row" href="/api/backup/db" download>
     <span class="m-ico"><svg class="ic"><use href="#i-database"/></svg></span>
     <span class="m-body"><b>下载数据库备份</b><small>SQLite 当前快照</small></span>
@@ -146,5 +149,14 @@ document.getElementById('logoutBtn').onclick = e => {
   if(!confirm('退出登录？')) return;
   fetch('/api/logout', {method:'POST'}).finally(() => location = '/login');
 };
+document.getElementById('backupVerify')?.addEventListener('click', async e => {
+  e.preventDefault();
+  const hint = document.getElementById('backupVerifyHint');
+  hint.textContent = '校验中…';
+  const r = await j('/api/backup/verify', {method:'POST'});
+  hint.textContent = r.ok
+    ? `${r.file} 校验通过 · ${r.items} 件藏品 · ${(r.size/1024).toFixed(0)}KB`
+    : (r.detail || '校验失败');
+});
 </script>
 {% endblock %}

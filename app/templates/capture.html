@@ -280,7 +280,53 @@ function updateCardComparison(id, check){
     el.textContent = `二维码核对：${check.matches || 0} 项关键字段一致`;
   }
 }
+
+// 离线采集队列：断网时照片存 IndexedDB，联网自动上传识别（正面）
+const OFFLINE_DB = 'qm-offline-queue';
+function offlineStore(mode){
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(OFFLINE_DB, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('photos', {autoIncrement: true});
+    req.onsuccess = () => resolve(req.result.transaction('photos', mode).objectStore('photos'));
+    req.onerror = () => reject(req.error);
+  });
+}
+async function queueOffline(file, position){
+  try {
+    const store = await offlineStore('readwrite');
+    store.add({blob: file, name: file.name, position, at: Date.now()});
+    toast('当前离线，照片已暂存，联网后自动上传识别', false);
+  } catch(e) { toast('离线暂存失败，请联网后重拍', false); }
+}
+async function flushOfflineQueue(){
+  if(!navigator.onLine) return;
+  let store;
+  try { store = await offlineStore('readwrite'); } catch(e) { return; }
+  const req = store.getAll();
+  req.onsuccess = async () => {
+    const items = req.result || [];
+    if(!items.length) return;
+    toast(`联网恢复，正在上传暂存的 ${items.length} 张照片…`);
+    for(const it of items){
+      const fd = new FormData();
+      fd.append('photo', it.blob, it.name || 'offline.jpg');
+      fd.append('position', it.position || 'front');
+      try {
+        const r = await fetch('/api/ingest/label', {method:'POST', body:fd});
+        if(r.ok){
+          const s2 = await offlineStore('readwrite');
+          s2.clear();
+        }
+      } catch(e) { return; }
+    }
+    toast('离线暂存照片已上传，请刷新查看草稿');
+  };
+}
+window.addEventListener('online', flushOfflineQueue);
+document.addEventListener('DOMContentLoaded', flushOfflineQueue);
+
 async function handleLabelFile(file, position){
+  if(file && !navigator.onLine){ queueOffline(file, position); return; }
   if(!captureActive || captureBusy || !file) return;
   if(position === 'back' && !activeCaptureItemId){
     feedback(false);

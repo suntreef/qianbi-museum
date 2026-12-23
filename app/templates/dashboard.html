@@ -118,6 +118,19 @@ async function load(){
     {n: d.no_loc, t: '未归入库位', s: '在库藏品尚未分配展柜', u: '/items?__loc=none', i: 'map'},
   ].filter(x => x.n > 0);
   try {
+    const hc = await (await fetch('/api/health-checks')).json();
+    if(hc.stale_valuation && hc.stale_valuation.length)
+      todos.push({n: hc.stale_valuation.length, t: '估值过期待重估',
+        s: '估值超过 1 年未更新', u: '/items', i: 'chart'});
+    if(hc.suspected_dupes && hc.suspected_dupes.length)
+      todos.push({n: hc.suspected_dupes.length, t: '疑似重复藏品',
+        s: '同名同评级公司，请核对', u: '/items', i: 'clipboard'});
+    if(hc.auction_pending)
+      todos.push({n: hc.auction_pending, t: '拍卖行情待确认',
+        s: '自动同步 ' + (hc.auction_auto_sync_at || '未运行'),
+        u: '/auction', i: 'coins'});
+  } catch(e) {}
+  try {
     const due = await (await fetch('/api/due-reminders')).json();
     (due.items || []).forEach(it => todos.unshift({
       n: 1, t: `到期提醒：${it.name || it.item_code}`,

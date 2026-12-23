@@ -414,3 +414,103 @@ def due_reminders(_: dict = Depends(require_any)):
             "AND due_date<>'' AND due_date <= date('now','localtime','+7 day') "
             "ORDER BY due_date").fetchall()
     return {"items": [dict(r) for r in rows]}
+
+
+# ---------- v0.26 汇率参考 / 健康检查 / 拍卖批量忽略 / 备份校验 ----------
+@router.get("/fx-usd")
+def fx_usd(_: dict = Depends(require_any)):
+    """美元兑人民币参考汇率（每日缓存，失败用上次/兜底值并标注）。"""
+    import json as _json
+    import urllib.request as _u
+    from datetime import date as _date
+    today = _date.today().isoformat()
+    cached = get_setting("fx_usd_cache", "")
+    if cached:
+        try:
+            d = _json.loads(cached)
+            if d.get("date") == today:
+                return d
+        except Exception:
+            pass
+    rate, source = None, "兜底参考"
+    try:
+        req = _u.Request("https://api.frankfurter.app/latest?from=USD&to=CNY",
+                         headers={"User-Agent": "qianbi-museum"})
+        with _u.urlopen(req, timeout=8) as r:
+            rate = float(_json.loads(r.read())["rates"]["CNY"])
+        source = "frankfurter.app"
+    except Exception:
+        if cached:
+            try:
+                rate = float(_json.loads(cached)["rate"])
+                source = "上次缓存"
+            except Exception:
+                pass
+    if not rate:
+        rate = 7.2
+    out = {"rate": rate, "date": today, "source": source}
+    set_setting("fx_usd_cache", _json.dumps(out))
+    return out
+
+
+@router.get("/health-checks")
+def health_checks(_: dict = Depends(require_any)):
+    """估值过期（>365天）+ 疑似重复（同名同公司）+ 拍卖自动同步状态。"""
+    with get_conn() as conn:
+        stale = [dict(r) for r in conn.execute(
+            "SELECT id, item_code, name, est_value, est_date FROM item "
+            "WHERE est_value IS NOT NULL AND status NOT IN ('sold','lost','retired') "
+            "AND (est_date IS NULL OR est_date='' OR "
+            "est_date <= date('now','localtime','-365 day')) ORDER BY est_date LIMIT 50")]
+        dupes = [dict(r) for r in conn.execute(
+            "SELECT name, grade_co, COUNT(*) AS n, GROUP_CONCAT(id) AS ids "
+            "FROM item WHERE name<>'' AND status<>'retired' "
+            "GROUP BY name, grade_co HAVING n>1 LIMIT 50")]
+        pending_auction = conn.execute(
+            "SELECT COUNT(*) FROM auction_record WHERE status='pending'"
+        ).fetchone()[0] if conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' "
+            "AND name='auction_record'").fetchone() else 0
+    return {"stale_valuation": stale, "suspected_dupes": dupes,
+            "auction_pending": pending_auction,
+            "auction_auto_sync_at": get_setting("auction_auto_sync_at", ""),
+            "auction_auto_sync_added": get_setting("auction_auto_sync_added", "")}
+
+
+class AuctionBatchIgnore(BaseModel):
+    ids: list
+
+
+@router.post("/auction/records/batch-ignore")
+def auction_batch_ignore(p: AuctionBatchIgnore,
+                         _: dict = Depends(require_role("admin", "staff"))):
+    ids = [int(i) for i in p.ids][:1000]
+    if not ids:
+        raise HTTPException(400, "未选择记录")
+    ph = ",".join("?" * len(ids))
+    with get_conn() as conn:
+        cur = conn.execute(
+            f"UPDATE auction_record SET status='ignored' "
+            f"WHERE id IN ({ph}) AND status='pending'", ids)
+    return {"ok": True, "ignored": cur.rowcount}
+
+
+@router.post("/backup/verify")
+def backup_verify(_: dict = Depends(require_role("admin"))):
+    """校验最新备份文件完整性（只读 integrity_check，不覆盖现库）。"""
+    import sqlite3 as _sq
+    from .config import DATA_DIR as _DD
+    files = sorted((_DD / "backups").glob("museum_*.db"))
+    if not files:
+        return {"ok": False, "detail": "没有备份文件"}
+    latest = files[-1]
+    try:
+        conn = _sq.connect(f"file:{latest}?mode=ro", uri=True)
+        result = conn.execute("PRAGMA integrity_check").fetchone()[0]
+        items = conn.execute("SELECT COUNT(*) FROM item").fetchone()[0]
+        conn.close()
+    except Exception as e:
+        return {"ok": False, "detail": f"校验失败：{e}", "file": latest.name}
+    return {"ok": result == "ok", "file": latest.name,
+            "size": latest.stat().st_size, "items": items,
+            "detail": "完整性校验通过" if result == "ok" else result}
